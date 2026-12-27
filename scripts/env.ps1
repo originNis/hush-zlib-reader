@@ -13,9 +13,9 @@ $env:pnpm_config_cache_dir = "$cache\pnpm"
 $env:TAURI_DIR = "$cache\tauri"
 $env:WEBVIEW2_USER_DATA_FOLDER = "$cache\webview"
 $env:CARGO_TARGET_DIR = Join-Path (Split-Path $PSScriptRoot -Parent) 'src-tauri\target'
-if ((Get-Item $PSScriptRoot).PSDrive.Name -eq 'E') {
-  $env:CARGO_HOME = 'E:\develop\cargo'
-  $env:RUSTUP_HOME = 'E:\develop\rustup'
-  $env:PNPM_HOME = 'E:\develop\pnpm'
-  $env:pnpm_config_store_dir = 'E:\develop\pnpm\store'
+# Reuse the configured toolchains instead of assuming a machine-specific install path.
+if ($env:PNPM_HOME -and [IO.Path]::GetPathRoot($env:PNPM_HOME) -eq [IO.Path]::GetPathRoot($cache)) {
+  $env:pnpm_config_store_dir = Join-Path $env:PNPM_HOME 'store'
+} else {
+  $env:pnpm_config_store_dir = Join-Path $cache 'store'
 }

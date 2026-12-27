@@ -9,6 +9,55 @@
 
   /* HUSH_IMAGES */
 
+  // Only remember numeric scroll offsets. Litera remains in charge of chapter
+  // changes and paginated layouts, and its own restored position takes priority.
+  function trackScroll(resuming) {
+    const id = location.pathname.match(/\/book\/([A-Za-z0-9_-]+)\//)?.[1];
+    if (!id) return;
+    const key = "hush:scroll:" + id;
+    const reader = document.getElementById("idrviewer");
+    let saved;
+    try { saved = resuming && JSON.parse(localStorage.getItem(key)); } catch { return; }
+    let pending, writeTimer, restoreTimer;
+    function flush() {
+      clearTimeout(writeTimer);
+      if (!pending) return;
+      try { localStorage.setItem(key, JSON.stringify(pending)); } catch { /* storage disabled */ }
+      pending = null;
+    }
+
+    function record(event) {
+      const el = event.target === document ? document.scrollingElement : event.target;
+      const section = reader.querySelector(".book-section");
+      if (!section || !el?.contains?.(section)) return;
+      const range = el.scrollHeight - el.clientHeight;
+      if (range < 1 || el.clientHeight < 1) return;
+      if (el.scrollTop > 0) clearTimeout(restoreTimer);
+      pending = { top: Math.max(0, el.scrollTop), range };
+      clearTimeout(writeTimer);
+      writeTimer = setTimeout(flush, 180);
+    }
+    document.addEventListener("scroll", record, true);
+    window.addEventListener("pagehide", flush);
+    if (!saved || !(saved.range > 0) || !Number.isFinite(saved.top) || saved.top <= 0) return;
+    function cancel() { clearTimeout(restoreTimer); }
+    for (const event of ["wheel", "pointerdown", "keydown", "touchstart", "pagehide"]) {
+      window.addEventListener(event, cancel, { capture: true, once: true });
+    }
+    restoreTimer = setTimeout(() => {
+      if (location.hash) return;
+      for (let el = reader.querySelector(".book-section"); el; el = el.parentElement) {
+        if (el.scrollTop > 0) return;
+        const range = el.scrollHeight - el.clientHeight;
+        if (range < 1 || el.clientHeight < 1) continue;
+        if (el !== document.scrollingElement && !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+        const fraction = Math.min(1, saved.top / saved.range);
+        el.scrollTop = Math.round(fraction * range);
+        return;
+      }
+    }, 900);
+  }
+
   function install() {
     if (document.getElementById("hush-tools")) return;
     const style = document.createElement("style");
@@ -42,6 +91,7 @@
         <button id="toggle" title="切换纯文字模式 (F2)">纯文字 · F2</button>
       </section>`;
     document.body.append(host);
+    trackScroll(/* HUSH_RESUMING */false);
 
     const toggle = panel.getElementById("toggle");
     const slider = panel.querySelector("input");

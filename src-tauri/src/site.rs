@@ -85,6 +85,7 @@ fn open_reader(
     let label = format!("reader-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let history = (popup.is_none() && !is_litera(&url))
         .then(|| std::sync::Mutex::new(crate::resume::Tracker::new(url.clone(), follow)));
+    let restoring = std::sync::atomic::AtomicBool::new(follow);
     let parent = app.clone();
     let source_label = label.clone();
     let bridge_label = label.clone();
@@ -136,7 +137,12 @@ fn open_reader(
             if page.event() == tauri::webview::PageLoadEvent::Started {
                 let _ = view.set_decorations(true);
             } else if is_litera(page.url()) {
+                let resume = restoring.swap(false, Ordering::Relaxed);
                 let script = include_str!("../reader/litera.js")
+                    .replace(
+                        "/* HUSH_RESUMING */false",
+                        if resume { "true" } else { "false" },
+                    )
                     .replace("/* HUSH_IMAGES */", include_str!("../reader/images.js"))
                     .replace("/* HUSH_CSS */", include_str!("../reader/litera.css"));
                 if view.eval(&script).is_err() {

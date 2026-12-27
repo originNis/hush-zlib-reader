@@ -11,7 +11,6 @@ main { width: min(410px, 84vw); padding: 24px 0 }
 header, .field, button, .row { display: flex; align-items: center; gap: 8px }
 header { font-size: 16px; font-weight: 650; letter-spacing: -.3px }
 h1 { margin: 30px 0 2px; font-size: 27px; font-weight: 620; letter-spacing: .03em }
-p { margin: 0 0 26px; color: #556960 }
 .row { justify-content: space-between; font-size: 13px; font-weight: 600 }
 button {
   border: 0; background: none; cursor: pointer; padding: 4px 0;
@@ -29,4 +28,15 @@ small { display: block; margin: 7px 0 18px; color: #5e7168; overflow-wrap: anywh
 .error { color: #a33320 }
 .enter { width: 100%; background: #174e41; color: white; border-radius: 11px; padding: 12px; font-weight: 600 }
 .enter:hover { background: #21604f; color: white }
-.demo { margin: 12px auto 0; font-size: 13px }
+.resume {
+  width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px; margin: 16px 0 24px; padding: 14px 16px; text-align: left;
+  border-radius: 14px; border: 1px solid #bbd5c8; background: #fafffbc9;
+}
+.resume:hover:not(:disabled) { background: #e4f4eb; border-color: #78a695 }
+.resume:disabled { opacity: .73 }
+.resume strong { color: #163c34; font-size: 15px }
+.location {
+  display: block; font-size: 12px; margin-top: 2px; color: #556960;
+  white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
+}

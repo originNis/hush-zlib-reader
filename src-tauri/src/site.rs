@@ -21,12 +21,21 @@ fn site_url(address: &str) -> Result<Url, String> {
 }
 
 #[tauri::command]
-pub async fn open_site(window: WebviewWindow, address: String) -> Result<(), String> {
+pub async fn open_site(
+    window: WebviewWindow,
+    address: String,
+    resume: Option<bool>,
+) -> Result<(), String> {
     if window.label() != "main" {
         return Err("只允许从启动页打开书库".into());
     }
-    let url = site_url(&address)?;
-    open_reader(window.app_handle(), url, None).map_err(|e| e.to_string())?;
+    let (url, follow) = if resume.unwrap_or(false) {
+        let saved = crate::resume::last_page(window.clone())?.ok_or("还没有阅读记录")?;
+        (site_url(&saved.address)?, saved.reading)
+    } else {
+        (site_url(&address)?, false)
+    };
+    open_reader(window.app_handle(), url, None, follow).map_err(|e| e.to_string())?;
     window.hide().map_err(|e| e.to_string())
 }
 
@@ -36,7 +45,7 @@ fn can_navigate(url: &Url) -> bool {
         || (url.scheme() == "https" && url.username().is_empty() && url.password().is_none())
 }
 
-fn is_litera(url: &Url) -> bool {
+pub(super) fn is_litera(url: &Url) -> bool {
     let host = url.host_str().unwrap_or_default();
     url.scheme() == "https"
         && ((host.starts_with("reader.") && url.path().starts_with("/read/"))
@@ -71,8 +80,11 @@ fn open_reader(
     app: &AppHandle,
     url: Url,
     popup: Option<(NewWindowFeatures, String)>,
+    follow: bool,
 ) -> tauri::Result<WebviewWindow> {
     let label = format!("reader-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    let history = (popup.is_none() && !is_litera(&url))
+        .then(|| std::sync::Mutex::new(crate::resume::Tracker::new(url.clone(), follow)));
     let parent = app.clone();
     let source_label = label.clone();
     let bridge_label = label.clone();
@@ -115,7 +127,12 @@ fn open_reader(
             }
             true
         })
-        .on_page_load(|view, page| {
+        .on_page_load(move |view, page| {
+            if page.event() == tauri::webview::PageLoadEvent::Finished {
+                if let Some(history) = &history {
+                    history.lock().unwrap().loaded(&view, page.url());
+                }
+            }
             if page.event() == tauri::webview::PageLoadEvent::Started {
                 let _ = view.set_decorations(true);
             } else if is_litera(page.url()) {
@@ -146,7 +163,12 @@ fn open_reader(
             }
             // Share the opener's WebView2 environment or WKWebView configuration.
             let blank = Url::parse("about:blank").unwrap();
-            match open_reader(&parent, blank, Some((features, source_label.clone()))) {
+            match open_reader(
+                &parent,
+                blank,
+                Some((features, source_label.clone())),
+                false,
+            ) {
                 Ok(window) => NewWindowResponse::Create { window },
                 Err(error) => {
                     eprintln!("Cannot create reader window: {error}");

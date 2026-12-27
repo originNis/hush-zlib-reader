@@ -1,28 +1,54 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowUpRight, BookOpen, Globe2, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Bookmark, ChevronRight, Globe2, RotateCcw } from "lucide-react";
 import "./style.css";
 
 const defaultSite = "https://z-library.sk/";
-const demo = "https://litera-reader.com/";
 const key = "library-url";
+type BookmarkInfo = { address: string; reading: boolean };
+
+function pageLabel(address: string) {
+  const url = new URL(address);
+  const slug = url.pathname.split("/").filter(Boolean).at(-1) || "";
+  try {
+    return decodeURIComponent(slug).replace(/\.html?$/i, "").replaceAll("-", " ") || url.hostname;
+  } catch {
+    return url.hostname;
+  }
+}
 
 function Launcher() {
   const [site, setSite] = useState(() => localStorage.getItem(key) || defaultSite);
+  const [last, setLast] = useState<BookmarkInfo | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function open(address: string, save: boolean) {
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) {
+        invoke<BookmarkInfo | null>("last_page").then(setLast).catch(e => setError(String(e)));
+      }
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+
+  async function open(resume: boolean) {
     setBusy(true);
     setError("");
     try {
-      const url = new URL(address.trim());
+      const url = new URL(resume && last ? last.address : site.trim());
       if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
         throw new TypeError();
       }
-      await invoke("open_site", { address: url.href });
-      if (save) localStorage.setItem(key, url.href);
+      await invoke("open_site", { address: url.href, resume });
+      if (!resume) localStorage.setItem(key, url.href);
     } catch (e) {
       setError(e instanceof TypeError ? "请输入 HTTPS 站点地址，不含账号、参数或锚点。" : String(e));
     } finally {
@@ -32,13 +58,23 @@ function Launcher() {
 
   function enter(event: FormEvent) {
     event.preventDefault();
-    void open(site, true);
+    void open(false);
   }
 
   return <main>
     <header><img src="/mark.svg" width="34" alt="" />HushZlibReader</header>
-    <h1>从书库开始阅读</h1>
-    <p>选择「在线阅读」在当前窗口阅读，按 F3 返回。</p>
+    <h1>从哪里开始阅读？</h1>
+    <button className="resume" disabled={busy || !last} onClick={() => open(true)}
+      title={last?.address}>
+      <Bookmark size={21} aria-hidden="true" />
+      <span>
+        <strong>{last?.reading ? "继续上次阅读" : "打开上次页面"}</strong>
+        <span className="location">
+          {last ? new URL(last.address).hostname + " · " + pageLabel(last.address) : "首次浏览后，这里会显示上次打开的页面"}
+        </span>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </button>
     <form onSubmit={enter}>
       <div className="row">
         <label htmlFor="site">Z-Library 入口</label>
@@ -53,13 +89,10 @@ function Launcher() {
           onChange={e => setSite(e.target.value)} />
       </div>
       <small role="status" className={error ? "error" : ""}>
-        {error || "入口仅保存在本机。请确认域名可信后再登录。"}
+        {error || "入口和最近页面仅保存在本机，登录前请核对域名。"}
       </small>
-      <button className="enter" disabled={busy}>保存并进入书库 <ArrowUpRight size={18} /></button>
+      <button className="enter" disabled={busy}>进入 Z-Library 首页 <ArrowUpRight size={18} /></button>
     </form>
-    <button className="demo" disabled={busy} onClick={() => open(demo, false)}>
-      <BookOpen size={16}/>用 Litera 示例书体验阅读
-    </button>
   </main>;
 }
 

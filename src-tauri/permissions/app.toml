@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "open-library"
+description = "Launch a library window from the local start screen."
+commands.allow = ["open_site"]
+
+[[permission]]
+identifier = "reader-frame"
+description = "Toggle or drag the invoking reader's native window frame."
+commands.allow = ["reader_frame"]

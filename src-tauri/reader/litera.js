@@ -30,9 +30,11 @@
         :host(:not([active])) .focus { display: none }
         :host([active]) { top: 0; right: 0; padding: 8px; opacity: 0; transition: opacity .14s }
         :host([active]:hover), :host([active]:focus-within) { opacity: 1 }
+        #drag { cursor: move; touch-action: none; padding: 5px }
         @media (max-width: 380px) { section { gap: 2px } input { width: 44px } }
       </style>
       <section aria-label="阅读工具">
+        <button class="focus" id="drag" title="拖动窗口" aria-label="拖动窗口">⠿</button>
         <label class="focus">底色<input type="range" min="0" max="100" value="0" aria-label="背景不透明度"><output>0%</output></label>
         <button class="focus" id="ink" title="切换黑白字色">白字</button>
         <button id="toggle" title="切换纯文字模式 (F2)">纯文字 · F2</button>
@@ -55,8 +57,21 @@
       ink.textContent = lightText ? "黑字" : "白字";
     }
 
+    function frame(action) {
+      // If a site blocks the native bridge, the page itself still works.
+      window.__TAURI_INTERNALS__?.invoke("reader_frame", { action })
+        .catch(() => console.warn("HushZlibReader: native frame unavailable"));
+    }
+
+    panel.getElementById("drag").onmousedown = event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      frame("drag");
+    };
+
     function switchMode(next) {
       active = next;
+      frame(active ? "plain" : "restore");
       root.toggleAttribute("data-hush", active);
       host.toggleAttribute("active", active);
       toggle.textContent = active ? "还原" : "纯文字 · F2";

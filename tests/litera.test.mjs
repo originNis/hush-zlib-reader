@@ -74,3 +74,15 @@ test("change background opacity and contrast independently and restore styles", 
   toggle.click();
   assert.equal(vars.getPropertyValue("--hush-paper"), "");
 });
+test("only uses the local frame bridge on explicit toggle and drag", t => {
+  const { window, el, key } = fixture(t);
+  const requests = [];
+  window.__TAURI_INTERNALS__ = {
+    invoke: async (name, { action }) => requests.push([name, action])
+  };
+  key("F2");
+  const drag = el("#hush-tools").shadowRoot.getElementById("drag");
+  drag.dispatchEvent(new window.MouseEvent("mousedown", { button: 0 }));
+  key("Escape");
+  assert.deepEqual(requests, ["plain", "drag", "restore"].map(action => ["reader_frame", action]));
+});

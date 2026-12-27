@@ -1,0 +1,9 @@
+{
+  "identifier": "reader",
+  "windows": ["reader-*"],
+  "local": false,
+  "remote": {
+    "urls": ["https://reader.*/*", "https://litera-reader.com/*", "https://*.litera-reader.com/*"]
+  },
+  "permissions": ["reader-frame"]
+}

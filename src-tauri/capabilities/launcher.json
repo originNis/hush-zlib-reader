@@ -1,0 +1,5 @@
+{
+  "identifier": "launcher",
+  "windows": ["main"],
+  "permissions": ["open-library"]
+}

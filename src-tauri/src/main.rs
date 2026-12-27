@@ -5,7 +5,10 @@ use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![site::open_site])
+        .invoke_handler(tauri::generate_handler![
+            site::open_site,
+            site::reader_frame
+        ])
         .setup(|app| {
             let launcher = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("HushZlibReader")

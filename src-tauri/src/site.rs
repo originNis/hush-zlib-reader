@@ -44,6 +44,23 @@ fn is_litera(url: &Url) -> bool {
             || host.ends_with(".litera-reader.com"))
 }
 
+// The remote page can only change its own frame, never the launcher or other windows.
+#[tauri::command]
+pub async fn reader_frame(window: WebviewWindow, action: String) -> Result<(), String> {
+    if !window.label().starts_with("reader-")
+        || !is_litera(&window.url().map_err(|e| e.to_string())?)
+    {
+        return Err("Not a Litera viewer".into());
+    }
+    match action.as_str() {
+        "plain" => window.set_decorations(false),
+        "restore" => window.set_decorations(true),
+        "drag" => window.start_dragging(),
+        _ => return Err("Unknown frame action".into()),
+    }
+    .map_err(|e| e.to_string())
+}
+
 fn open_reader(
     app: &AppHandle,
     url: Url,
@@ -60,7 +77,9 @@ fn open_reader(
         .center()
         .on_navigation(can_navigate)
         .on_page_load(|view, page| {
-            if page.event() == tauri::webview::PageLoadEvent::Finished && is_litera(page.url()) {
+            if page.event() == tauri::webview::PageLoadEvent::Started {
+                let _ = view.set_decorations(true);
+            } else if is_litera(page.url()) {
                 let script = include_str!("../reader/litera.js")
                     .replace("/* HUSH_CSS */", include_str!("../reader/litera.css"));
                 if view.eval(&script).is_err() {
@@ -113,6 +132,24 @@ fn open_reader(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restricts_reader_actions_to_reader_pages() {
+        for url in [
+            "https://reader.z-library.sk/read/example",
+            "https://reader.new.example/read/1",
+            "https://litera-reader.com/",
+        ] {
+            assert!(is_litera(&Url::parse(url).unwrap()));
+        }
+        for url in [
+            "https://reader.example/login",
+            "https://litera-reader.com.example/read/1",
+            "https://z-library.sk/",
+        ] {
+            assert!(!is_litera(&Url::parse(url).unwrap()));
+        }
+    }
 
     #[test]
     fn handles_intermediate_popup_without_allowing_local_navigation() {

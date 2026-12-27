@@ -25,8 +25,8 @@ fn main() {
         .setup(|app| {
             let launcher = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("HushZlibReader")
-                .inner_size(430.0, 420.0)
-                .min_inner_size(360.0, 320.0)
+                .inner_size(340.0, 161.0)
+                .min_inner_size(300.0, 100.0)
                 .center();
             #[cfg(windows)]
             let launcher = launcher.data_directory(profile()?);

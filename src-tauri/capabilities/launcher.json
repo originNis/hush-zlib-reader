@@ -1,5 +1,5 @@
 {
   "identifier": "launcher",
   "windows": ["main"],
-  "permissions": ["open-library", "core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": ["open-library", "core:window:allow-set-size", "core:event:allow-listen", "core:event:allow-unlisten"]
 }

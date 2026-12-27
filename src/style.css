@@ -1,4 +1,5 @@
 * { box-sizing: border-box }
+html { scrollbar-width: none }
 body {
   margin: 0;
   color: #163c34;
@@ -8,7 +9,9 @@ body {
   place-items: center;
   background-image: radial-gradient(ellipse at top right, #d5e9dc, transparent 56%);
 }
-main { width: min(260px, 78vw); padding: 56px 0 36px }
+main { width: min(380px, 100vw); padding: 10px 20px 20px }
+main > .enter, .resume { height: 42px; padding: 0; border-radius: 10px }
+main > small { margin-bottom: 0 }
 .field, button, .row { display: flex; align-items: center; gap: 8px }
 .row { justify-content: space-between; font-size: 13px; font-weight: 600 }
 button {
@@ -22,23 +25,23 @@ button:disabled { opacity: .5; cursor: default }
   padding: 0 14px; color: #628075; margin-top: 6px;
 }
 .field:focus-within { border-color: #287357; box-shadow: 0 0 0 3px #2973501c }
-input { flex: 1; min-width: 0; border: none; background: none; padding: 13px 0; font-size: 15px; color: #132f27; outline: none }
+input { flex: 1; min-width: 0; border: none; background: none; padding: 10px 0; font-size: 15px; color: #132f27; outline: none }
 small { display: block; margin: 7px 0 18px; color: #5e7168; overflow-wrap: anywhere }
 .error { color: #a33320 }
 .enter { width: 100%; background: #174e41; color: white; border-radius: 11px; padding: 12px; font-weight: 600 }
 .enter:hover { background: #21604f; color: white }
 .resume {
-  width: 100%; margin-top: 12px; padding: 11px; border-radius: 11px;
+  width: 100%; margin-top: 9px;
   border: 1px solid #bbd5c8; background: #ffffff94; font-weight: 600;
 }
 .resume:hover { background: #e4f4eb; border-color: #78a695 }
 .settings {
-  position: absolute; top: 14px; right: 16px; padding: 7px 10px; gap: 6px; border-radius: 9px;
-  font-size: 14px; font-weight: 500;
+  margin: 0 -5px 9px auto; padding: 4px 6px; gap: 5px; border-radius: 7px;
+  font-size: 13px; font-weight: 500;
 }
 .settings:hover { background: #ffffff91 }
 dialog {
-  width: min(400px, 90vw); border: none; border-radius: 18px; padding: 26px;
+  width: min(400px, calc(100vw - 20px)); border: none; border-radius: 14px; padding: 18px;
   color: inherit; background: #fcfefc; box-shadow: 0 18px 64px #153e3626;
 }
 dialog::backdrop { background: #123d3638 }
@@ -49,6 +52,6 @@ footer .enter { width: auto; padding: 8px 26px }
 #boss { cursor: pointer; font-weight: 600 }
 .record { font-size: 12px; color: #527567; pointer-events: none }
 .field:focus-within .record { color: #146043; font-weight: 600 }
-dialog { max-height: calc(100vh - 20px); padding-block: 20px }
+dialog { max-height: calc(100vh - 20px); padding-block: 16px }
 dialog h2 { margin-bottom: 10px }
 dialog footer { margin-top: 12px }

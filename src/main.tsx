@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createRoot } from "react-dom/client";
+import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ArrowUpRight, Bookmark, Globe2, RotateCcw, Settings } from "lucide-react";
@@ -32,6 +33,8 @@ function savedPage() {
 
 function Launcher() {
   const [site, setSite] = useState(() => localStorage.getItem(key) || defaultSite);
+  const home = useRef<HTMLElement>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(site);
   const [binding, setBinding] = useState(() => localStorage.getItem(hotkeyKey) || defaultBinding);
@@ -51,6 +54,18 @@ function Launcher() {
     }, { target: { kind: "WebviewWindow", label: "main" } });
     return () => { void subscription.then(stop => stop()); };
   }, []);
+
+  useEffect(() => {
+    const panel = home.current!;
+    const observer = new ResizeObserver(() => {
+      const height = settingsOpen ? 390 : Math.ceil(panel.getBoundingClientRect().height);
+      if (Math.abs(innerHeight - height) > 1) {
+        void getCurrentWindow().setSize(new LogicalSize(innerWidth, height)).catch(() => {});
+      }
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [settingsOpen]);
 
   async function open(resume: boolean) {
     setBusy(true);
@@ -113,13 +128,14 @@ function Launcher() {
     }
   }
 
-  return <main>
+  return <main ref={home}>
     <button className="settings" disabled={busy} aria-haspopup="dialog" onClick={() => {
       setDraft(site);
       setShortcut(binding);
       setKeyError("");
       setWarning("");
       setError("");
+      setSettingsOpen(true);
       dialog.current?.showModal();
     }}><Settings size={17} aria-hidden="true" />设置</button>
     <button className="enter" disabled={busy} onClick={() => open(false)}>
@@ -130,7 +146,7 @@ function Launcher() {
     </button>}
     {error && <small role="alert" className="error">{error}</small>}
     {inactive && <small className="error" role="alert">老板键 {label(binding)} 注册失败，请在设置中更换。</small>}
-    <dialog onCancel={e => { if (busy) e.preventDefault(); }} ref={dialog} aria-labelledby="settings-title">
+    <dialog onClose={() => setSettingsOpen(false)} onCancel={e => { if (busy) e.preventDefault(); }} ref={dialog} aria-labelledby="settings-title">
       <h2 id="settings-title">设置</h2>
       <form onSubmit={saveSite}>
         <div className="row">

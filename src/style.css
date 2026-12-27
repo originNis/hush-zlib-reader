@@ -1,5 +1,6 @@
 * { box-sizing: border-box }
 body {
+  margin: 0;
   color: #163c34;
   font: 14px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif;
   min-height: 100vh;
@@ -7,10 +8,10 @@ body {
   place-items: center;
   background-image: radial-gradient(ellipse at top right, #d5e9dc, transparent 56%);
 }
-main { width: min(410px, 84vw); padding: 24px 0 }
+main { width: min(410px, 84vw); padding: 24px 0 48px }
 header, .field, button, .row { display: flex; align-items: center; gap: 8px }
 header { font-size: 16px; font-weight: 650; letter-spacing: -.3px }
-h1 { margin: 30px 0 2px; font-size: 27px; font-weight: 620; letter-spacing: .03em }
+h1 { margin: 48px 0 2px; font-size: 27px; font-weight: 620; letter-spacing: .03em }
 .row { justify-content: space-between; font-size: 13px; font-weight: 600 }
 button {
   border: 0; background: none; cursor: pointer; padding: 4px 0;
@@ -30,7 +31,7 @@ small { display: block; margin: 7px 0 18px; color: #5e7168; overflow-wrap: anywh
 .enter:hover { background: #21604f; color: white }
 .resume {
   width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 14px; margin: 16px 0 24px; padding: 14px 16px; text-align: left;
+  gap: 14px; margin: 20px 0 16px; padding: 14px 16px; text-align: left;
   border-radius: 14px; border: 1px solid #bbd5c8; background: #fafffbc9;
 }
 .resume:hover:not(:disabled) { background: #e4f4eb; border-color: #78a695 }
@@ -40,3 +41,17 @@ small { display: block; margin: 7px 0 18px; color: #5e7168; overflow-wrap: anywh
   display: block; font-size: 12px; margin-top: 2px; color: #556960;
   white-space: nowrap; text-overflow: ellipsis; overflow: hidden;
 }
+
+.settings {
+  margin-left: auto; padding: 7px 10px; gap: 6px; border-radius: 9px;
+  font-size: 14px; font-weight: 500;
+}
+.settings:hover { background: #ffffff91 }
+dialog {
+  width: min(400px, 90vw); border: none; border-radius: 18px; padding: 26px;
+  color: inherit; background: #fcfefc; box-shadow: 0 18px 64px #153e3626;
+}
+dialog::backdrop { background: #123d3638 }
+h2 { font-size: 21px; margin: 0 0 18px }
+footer { display: flex; justify-content: flex-end; align-items: center; gap: 24px; margin-top: 24px }
+footer .enter { width: auto; padding: 8px 26px }

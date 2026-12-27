@@ -62,8 +62,11 @@ window.onload = async () => {
     const text = getComputedStyle(marker.parentElement);
     if (before !== text.color || getComputedStyle(marker).font !== text.font) throw Error("marker typography");
     marker.dispatchEvent(new MouseEvent("mouseenter"));
+    const bar = getComputedStyle(marker, "::after");
+    if (bar.animationName !== "hush-wait" || bar.animationDuration !== "1s") throw Error("progress");
     if (i === 3) setTimeout(() => marker.nextElementSibling.src = "${art}", 1050);
     await wait(1350);
+    if (getComputedStyle(marker, "::after").animationName === "hush-wait") throw Error("progress still visible");
     const style = getComputedStyle(marker);
     if (style.color === before || style.backgroundColor !== "rgba(0, 0, 0, 0)") throw Error("marker hover");
     const card = document.querySelector("#hush-preview");

@@ -55,11 +55,30 @@ html[data-hush] #idrviewer #viewport-root .book-section .hush-image {
   -webkit-text-fill-color: currentColor !important;
   text-shadow: inherit !important;
   white-space: nowrap !important;
+  position: relative !important;
   cursor: zoom-in;
   transition: color .15s;
 }
 html[data-hush] #idrviewer #viewport-root .book-section .hush-image:is(:hover,:focus-visible,[data-preview]) {
   color: color-mix(in srgb, var(--hush-ink) 72%, #3ca889) !important;
+}
+html[data-hush] #idrviewer .hush-image[data-preview="waiting"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -0.08em;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .68;
+  pointer-events: none;
+  transform-origin: left;
+  animation: hush-wait 1s linear both;
+}
+@keyframes hush-wait {
+  from { transform: scaleX(0) }
+  to { transform: scaleX(1) }
 }
 #hush-preview {
   position: fixed;

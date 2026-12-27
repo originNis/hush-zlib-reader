@@ -53,18 +53,31 @@ pub fn bind_boss_key(
     )
 }
 
+// Disable the compositor's fade before the first hotkey. Keep using Tauri's
+// hide/show so the native visibility flags and the framework stay in sync.
+#[cfg(windows)]
+pub fn disable_transitions(window: &WebviewWindow) {
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED};
+    if let Ok(hwnd) = window.hwnd() {
+        let disabled = 1i32;
+        // SAFETY: the live window owns hwnd and DWM copies the BOOL synchronously.
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_TRANSITIONS_FORCEDISABLED,
+                std::ptr::from_ref(&disabled).cast(),
+                std::mem::size_of_val(&disabled) as u32,
+            );
+        }
+    }
+}
+
 pub fn toggle(app: &AppHandle) {
     let state = app.state::<BossKey>();
     let mut hidden = state.hidden.lock().unwrap();
     if hidden.is_empty() {
-        let mut windows: Vec<_> = app
-            .webview_windows()
-            .into_values()
-            .filter(|w| w.is_visible().unwrap_or(false))
-            .collect();
-        windows.sort_by_key(|w| w.is_focused().unwrap_or(false));
-        for window in windows {
-            if window.hide().is_ok() {
+        for window in app.webview_windows().into_values() {
+            if window.is_visible().unwrap_or(false) && window.hide().is_ok() {
                 hidden.push(window.label().to_owned());
             }
         }

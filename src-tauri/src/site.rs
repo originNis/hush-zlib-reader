@@ -196,6 +196,8 @@ fn open_reader(
     #[cfg(windows)]
     let builder = builder.data_directory(super::profile()?);
     let reader = builder.build()?;
+    #[cfg(windows)]
+    super::boss::disable_transitions(&reader);
     let handle = app.clone();
     reader.on_window_event(move |event| {
         if let WindowEvent::Destroyed = event {

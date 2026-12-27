@@ -30,7 +30,11 @@ fn main() {
                 .center();
             #[cfg(windows)]
             let launcher = launcher.data_directory(profile()?);
-            launcher.build()?;
+            let window = launcher.build()?;
+            #[cfg(windows)]
+            boss::disable_transitions(&window);
+            #[cfg(not(windows))]
+            let _ = window;
             Ok(())
         })
         .run(tauri::generate_context!())

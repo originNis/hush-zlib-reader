@@ -3,6 +3,7 @@
 function collapseImages(selector) {
   const candidates = 'picture, img, svg, figure, [style*="background"]';
   const markers = new Map();
+  const bookSizes = new WeakMap();
   const events = new AbortController();
   const options = { signal: events.signal };
   let current, timer, preview, stopLoading;
@@ -27,9 +28,17 @@ function collapseImages(selector) {
       Math.max(image.naturalWidth, image.naturalHeight) >= 12;
   }
 
+  function previewSize(art, w, h) {
+    const book = bookSizes.get(art);
+    // SVG wrappers sometimes have a tall empty viewport around the artwork.
+    const scale = Math.min((innerWidth - 36) / w, (innerHeight - 36) / h,
+      book ? Math.min(book.width / w, book.height / h) : 1);
+    return [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))];
+  }
+
   // Litera can revoke a blob URL once the page has decoded it. Draw from
   // the live node while it still owns the pixels. Never read them back.
-  function drawOriginal(art, width, height) {
+  function drawOriginal(art) {
     const image = art.matches("img") ? art : art.querySelector("img, image");
     if (!image) return;
     let w, h;
@@ -46,11 +55,11 @@ function collapseImages(selector) {
       w = bounds.width;
       h = bounds.height;
     }
-    const scale = Math.min(width / w, height / h, 1);
+    const [width, height] = previewSize(art, w, h);
     const canvas = document.createElement("canvas");
     const ratio = Math.min(window.devicePixelRatio || 1, 3);
-    canvas.width = Math.max(1, Math.round(w * scale * ratio));
-    canvas.height = Math.max(1, Math.round(h * scale * ratio));
+    canvas.width = Math.max(1, Math.round(width * ratio));
+    canvas.height = Math.max(1, Math.round(height * ratio));
     try {
       canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
     } catch {
@@ -61,7 +70,7 @@ function collapseImages(selector) {
     canvas.setAttribute("aria-label", image.getAttribute("alt") || "插图");
     Object.assign(canvas.style, {
       display: "block", borderRadius: "6px",
-      width: Math.round(w * scale) + "px", height: Math.round(h * scale) + "px"
+      width: width + "px", height: height + "px"
     });
     return canvas;
   }
@@ -90,7 +99,7 @@ function collapseImages(selector) {
     return [backgroundSource(art)];
   }
 
-  function loadPreview(art, card, width, height) {
+  function loadPreview(art, card, position) {
     // Keep site-wide img rules (including !important) out of the preview.
     const content = card.attachShadow({ mode: "open" });
     const attempted = new Set();
@@ -102,10 +111,11 @@ function collapseImages(selector) {
       if (pending) pending.onload = pending.onerror = null;
     }
     function load() {
-      const original = drawOriginal(art, width, height);
+      const original = drawOriginal(art);
       if (original) {
         stop();
         content.replaceChildren(original);
+        position();
         return;
       }
       if (pending) return;
@@ -129,12 +139,13 @@ function collapseImages(selector) {
         const w = image.naturalWidth, h = image.naturalHeight;
         if (!usable(image)) return image.onerror();
         stop();
-        const scale = Math.min(width / w, height / h, 1);
+        const [width, height] = previewSize(art, w, h);
         Object.assign(image.style, {
           display: "block", borderRadius: "6px", objectFit: "contain",
-          width: Math.round(w * scale) + "px", height: Math.round(h * scale) + "px"
+          width: width + "px", height: height + "px"
         });
         content.replaceChildren(image);
+        position();
       };
       image.src = url;
     }
@@ -149,21 +160,21 @@ function collapseImages(selector) {
     marker.setAttribute("aria-expanded", "true");
     marker.setAttribute("data-preview", "open");
     const box = marker.getBoundingClientRect();
-    const below = innerHeight - box.bottom >= box.top;
-    const space = below ? innerHeight - box.bottom : box.top;
-    const width = Math.min(640, innerWidth - 28);
-    const center = Math.min(innerWidth - width / 2 - 12,
-      Math.max(width / 2 + 12, box.left + box.width / 2));
-
     const card = document.createElement("div");
     card.id = "hush-preview";
     card.setAttribute("role", "status");
-    card.style.left = center + "px";
-    card.style[below ? "top" : "bottom"] =
-      (below ? box.bottom : innerHeight - box.top) + 8 + "px";
+    function position() {
+      const w = card.offsetWidth, h = card.offsetHeight;
+      const x = box.left + box.width / 2;
+      const y = box.bottom + 8 + h <= innerHeight - 12 ? box.bottom + 8
+        : box.top - 8 - h >= 12 ? box.top - 8 - h : (innerHeight - h) / 2;
+      card.style.left = Math.max(12 + w / 2, Math.min(innerWidth - 12 - w / 2, x)) + "px";
+      card.style.top = y + "px";
+    }
     preview = card;
     document.body.append(card);
-    stopLoading = loadPreview(art, card, width - 12, Math.max(24, space - 36));
+    stopLoading = loadPreview(art, card, position);
+    position();
   }
 
   function mark(art) {
@@ -212,8 +223,16 @@ function collapseImages(selector) {
 
   function scan(node) {
     if (node.nodeType !== 1 || node.classList.contains("hush-image")) return;
-    if (node.matches(candidates)) mark(node);
-    node.querySelectorAll(candidates).forEach(mark);
+    const items = [...node.querySelectorAll(candidates)];
+    if (node.matches(candidates)) items.unshift(node);
+    // Read layout before collapsing any images in the chapter.
+    for (const art of items) {
+      if (markers.has(art) || !art.closest(selector)) continue;
+      const source = art.matches("picture") ? art.querySelector("img") : art;
+      const rect = source?.getBoundingClientRect();
+      if (rect?.width >= 12 && rect.height >= 12) bookSizes.set(art, rect);
+    }
+    items.forEach(mark);
   }
 
   function restore(marker, art) {
@@ -221,6 +240,7 @@ function collapseImages(selector) {
     art.removeAttribute("data-hush-art");
     marker.remove();
     markers.delete(art);
+    bookSizes.delete(art);
   }
 
   const observer = new MutationObserver(records => {

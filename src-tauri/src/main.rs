@@ -50,5 +50,7 @@ fn profile() -> std::io::Result<std::path::PathBuf> {
         None => std::env::current_exe()?.with_file_name("HushZlibReader.data"),
     };
     std::fs::create_dir_all(&dir)?;
-    dir.canonicalize()
+    // WebView2 on Windows 10 fails to persist cookies when the user-data
+    // directory has the verbatim prefix added by std::fs::canonicalize.
+    dunce::canonicalize(dir)
 }

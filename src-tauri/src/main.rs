@@ -1,11 +1,24 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod boss;
 mod site;
 use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_global_shortcut::ShortcutState;
 
 fn main() {
     tauri::Builder::default()
+        .manage(boss::BossKey::default())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, event| {
+                    if event.state == ShortcutState::Pressed {
+                        boss::toggle(app);
+                    }
+                })
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
+            boss::bind_boss_key,
             site::open_site,
             site::reader_frame
         ])

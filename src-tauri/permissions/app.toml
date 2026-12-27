@@ -1,7 +1,7 @@
 [[permission]]
 identifier = "open-library"
 description = "Launch a library window from the local start screen."
-commands.allow = ["open_site"]
+commands.allow = ["open_site", "bind_boss_key"]
 
 [[permission]]
 identifier = "reader-frame"

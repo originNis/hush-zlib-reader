@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowUpRight, Bookmark, ChevronRight, Globe2, RotateCcw, Settings } from "lucide-react";
+import { ArrowUpRight, Bookmark, Globe2, RotateCcw, Settings } from "lucide-react";
 import "./style.css";
 
 const defaultSite = "https://z-library.sk/";
@@ -27,16 +27,6 @@ function savedPage() {
     return url.protocol === "https:" ? url : null;
   } catch {
     return null;
-  }
-}
-
-function pageLabel(url: URL) {
-  if (url.pathname.startsWith("/read/") && !url.pathname.includes("/book/")) return "上次阅读的书籍";
-  const slug = url.pathname.split("/").filter(Boolean).at(-1) || "";
-  try {
-    return decodeURIComponent(slug).replace(/\.html?$/i, "").replaceAll("-", " ") || url.hostname;
-  } catch {
-    return url.hostname;
   }
 }
 
@@ -124,31 +114,20 @@ function Launcher() {
   }
 
   return <main>
-    <header><img src="/mark.svg" width="34" alt="" />HushZlibReader
-      <button className="settings" disabled={busy} aria-haspopup="dialog" onClick={() => {
-        setDraft(site);
-        setShortcut(binding);
-        setKeyError("");
-        setWarning("");
-        setError("");
-        dialog.current?.showModal();
-      }}><Settings size={17} aria-hidden="true" />设置</button>
-    </header>
-    <h1>从哪里开始阅读？</h1>
-    <button className="resume" disabled={busy || !last} onClick={() => open(true)}
-      title={last?.hostname}>
-      <Bookmark size={21} aria-hidden="true" />
-      <span>
-        <strong>{last?.pathname.startsWith("/read/") ? "继续上次阅读" : "打开上次页面"}</strong>
-        <span className="location">
-          {last ? last.hostname + " · " + pageLabel(last) : "搜索或打开图书后，即可从这里继续"}
-        </span>
-      </span>
-      <ChevronRight size={18} aria-hidden="true" />
-    </button>
+    <button className="settings" disabled={busy} aria-haspopup="dialog" onClick={() => {
+      setDraft(site);
+      setShortcut(binding);
+      setKeyError("");
+      setWarning("");
+      setError("");
+      dialog.current?.showModal();
+    }}><Settings size={17} aria-hidden="true" />设置</button>
     <button className="enter" disabled={busy} onClick={() => open(false)}>
-      进入 Z-Library 首页 <ArrowUpRight size={18} />
+      进入 Z-Library <ArrowUpRight size={18} aria-hidden="true" />
     </button>
+    {last && <button className="resume" disabled={busy} onClick={() => open(true)} title={last.hostname}>
+      <Bookmark size={17} aria-hidden="true" />继续阅读
+    </button>}
     {error && <small role="alert" className="error">{error}</small>}
     {inactive && <small className="error" role="alert">老板键 {label(binding)} 注册失败，请在设置中更换。</small>}
     <dialog onCancel={e => { if (busy) e.preventDefault(); }} ref={dialog} aria-labelledby="settings-title">

@@ -55,3 +55,15 @@ footer .enter { width: auto; padding: 8px 26px }
 dialog { max-height: calc(100vh - 20px); padding-block: 16px }
 dialog h2 { margin-bottom: 10px }
 dialog footer { margin-top: 12px }
+
+.restore-option { cursor: pointer; padding: 3px 0 }
+.restore-option input {
+  appearance: none; flex: none; margin: 0; width: 34px; height: 20px;
+  border-radius: 12px; background: #81968f; padding: 3px; cursor: pointer;
+}
+.restore-option input::before {
+  content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: white;
+}
+.restore-option input:checked { background: #174e41 }
+.restore-option input:checked::before { transform: translateX(14px) }
+.restore-option input:focus-visible { outline: 2px solid #287357; outline-offset: 3px }

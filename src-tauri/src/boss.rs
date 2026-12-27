@@ -1,10 +1,14 @@
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 #[derive(Default)]
 pub struct BossKey {
     active: Mutex<Option<Shortcut>>,
+    minimized: AtomicBool,
     hidden: Mutex<Vec<String>>,
 }
 
@@ -36,6 +40,7 @@ pub fn bind_boss_key(
     window: WebviewWindow,
     state: State<'_, BossKey>,
     binding: String,
+    minimized: bool,
 ) -> Result<(), &'static str> {
     if window.label() != "main" {
         return Err("请在启动页设置快捷键。");
@@ -50,11 +55,12 @@ pub fn bind_boss_key(
         next,
         |key| manager.register(key).is_ok(),
         |key| manager.unregister(key).is_ok(),
-    )
+    )?;
+    state.minimized.store(minimized, Ordering::Relaxed);
+    Ok(())
 }
 
-// Disable the compositor's fade before the first hotkey. Keep using Tauri's
-// hide/show so the native visibility flags and the framework stay in sync.
+// Disable the compositor's fade before the first hotkey.
 #[cfg(windows)]
 pub fn disable_transitions(window: &WebviewWindow) {
     use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_TRANSITIONS_FORCEDISABLED};
@@ -72,12 +78,47 @@ pub fn disable_transitions(window: &WebviewWindow) {
     }
 }
 
+// Pair native hide with native minimized restore. Calling show() first
+// would briefly expose the book and activate the window.
+#[cfg(windows)]
+fn change_visibility(window: &WebviewWindow, hiding: bool, minimized: bool) -> tauri::Result<()> {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWMINNOACTIVE};
+    if minimized {
+        let hwnd = window.hwnd()?;
+        let mode = if hiding { SW_HIDE } else { SW_SHOWMINNOACTIVE };
+        // SAFETY: WM_HOTKEY runs on the window thread. ShowWindow returns
+        // the previous visibility, not a success flag.
+        unsafe {
+            let _ = ShowWindow(hwnd, mode);
+        }
+        Ok(())
+    } else if hiding {
+        window.hide()
+    } else {
+        window.show()
+    }
+}
+
+#[cfg(not(windows))]
+fn change_visibility(window: &WebviewWindow, hiding: bool, minimized: bool) -> tauri::Result<()> {
+    if hiding {
+        window.hide()
+    } else if minimized {
+        window.minimize()
+    } else {
+        window.show()
+    }
+}
+
 pub fn toggle(app: &AppHandle) {
     let state = app.state::<BossKey>();
+    let minimized = state.minimized.load(Ordering::Relaxed);
     let mut hidden = state.hidden.lock().unwrap();
     if hidden.is_empty() {
         for window in app.webview_windows().into_values() {
-            if window.is_visible().unwrap_or(false) && window.hide().is_ok() {
+            if window.is_visible().unwrap_or(false)
+                && change_visibility(&window, true, minimized).is_ok()
+            {
                 hidden.push(window.label().to_owned());
             }
         }
@@ -85,7 +126,7 @@ pub fn toggle(app: &AppHandle) {
         let mut focus = None;
         for label in hidden.drain(..) {
             if let Some(window) = app.get_webview_window(&label) {
-                if window.show().is_ok() {
+                if change_visibility(&window, false, minimized).is_ok() && !minimized {
                     let _ = window.unminimize();
                     focus = Some(window);
                 }

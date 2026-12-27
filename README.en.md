@@ -15,6 +15,8 @@ A desktop reader for reflowable Litera books opened from Z-Library. Fade the pap
 
 **Global boss key**　Press `Ctrl + \` on Windows or `⌘ + \` on macOS to hide visible reader windows. Press again to restore them, even from another app. In **设置**, click **全局老板键**, press a new shortcut and select **保存**. Choose another combination if registration fails. F2 and F3 alone are reserved for reading.
 
+Enable **老板键恢复时最小化** to restore windows minimized to the taskbar or Dock. Click the window icon when ready to read. This option is off by default.
+
 With a saved page, select **继续阅读** to reopen the last reader, book details, search or profile page. The full URL stays on your device and may contain temporary credentials. Litera manages reading progress. If a link expires, open the book again from the library home page.
 
 Text mode requires a recognizable Litera text layout. Scans, image-only books, PDFs and some custom layouts are unsupported. Use content you have permission to access. Verify the domain before signing in and keep temporary reading links private.

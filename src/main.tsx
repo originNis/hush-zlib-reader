@@ -10,6 +10,7 @@ const defaultSite = "https://z-library.sk/";
 const key = "library-url";
 const lastKey = "last-page";
 
+const minimizeKey = "boss-restore-minimized";
 const hotkeyKey = "boss-key";
 const mac = navigator.platform.startsWith("Mac");
 const defaultBinding = mac ? "Super+Backslash" : "Control+Backslash";
@@ -38,6 +39,8 @@ function Launcher() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(site);
   const [binding, setBinding] = useState(() => localStorage.getItem(hotkeyKey) || defaultBinding);
+  const [minimized, setMinimized] = useState(() => localStorage.getItem(minimizeKey) === "true");
+  const [draftMinimized, setDraftMinimized] = useState(minimized);
   const [shortcut, setShortcut] = useState(binding);
   const [keyError, setKeyError] = useState("");
   const [inactive, setInactive] = useState(false);
@@ -47,7 +50,7 @@ function Launcher() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void invoke("bind_boss_key", { binding }).catch(() => setInactive(true));
+    void invoke("bind_boss_key", { binding, minimized }).catch(() => setInactive(true));
     const subscription = listen<string>("last-page", ({ payload }) => {
       localStorage.setItem(lastKey, payload);
       setLast(savedPage());
@@ -58,7 +61,7 @@ function Launcher() {
   useEffect(() => {
     const panel = home.current!;
     const observer = new ResizeObserver(() => {
-      const height = settingsOpen ? 390 : Math.ceil(panel.getBoundingClientRect().height);
+      const height = settingsOpen ? 432 : Math.ceil(panel.getBoundingClientRect().height);
       if (Math.abs(innerHeight - height) > 1) {
         void getCurrentWindow().setSize(new LogicalSize(innerWidth, height)).catch(() => {});
       }
@@ -107,15 +110,17 @@ function Launcher() {
         throw new TypeError();
       }
       setBusy(true);
-      if (shortcut !== binding || inactive) {
+      if (shortcut !== binding || draftMinimized !== minimized || inactive) {
         try {
-          await invoke("bind_boss_key", { binding: shortcut });
+          await invoke("bind_boss_key", { binding: shortcut, minimized: draftMinimized });
         } catch (err) {
           setKeyError(String(err));
           return;
         }
         setInactive(false);
         setBinding(shortcut);
+        setMinimized(draftMinimized);
+        localStorage.setItem(minimizeKey, String(draftMinimized));
         localStorage.setItem(hotkeyKey, shortcut);
       }
       localStorage.setItem(key, url.href);
@@ -132,6 +137,7 @@ function Launcher() {
     <button className="settings" disabled={busy} aria-haspopup="dialog" onClick={() => {
       setDraft(site);
       setShortcut(binding);
+      setDraftMinimized(minimized);
       setKeyError("");
       setWarning("");
       setError("");
@@ -179,6 +185,11 @@ function Launcher() {
         <small id="boss-note" role="status" className={keyError ? "error" : ""}>
           {keyError || "点击上框后按下新快捷键。保存后可全局隐藏或恢复窗口。"}
         </small>
+        <label className="row restore-option">
+          老板键恢复时最小化
+          <input type="checkbox" role="switch" checked={draftMinimized} disabled={busy}
+            onChange={e => setDraftMinimized(e.target.checked)} />
+        </label>
         <footer>
           <button disabled={busy} type="button" onClick={() => dialog.current?.close()}>取消</button>
           <button className="enter" disabled={busy}>保存</button>

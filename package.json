@@ -1,0 +1,24 @@
+{
+  "name": "hush-zlib-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "desktop": "tauri dev",
+    "dev": "vite --host 127.0.0.1 --port 1420 --strictPort"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.11.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "lucide-react": "1.16.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.11.2",
+    "@types/react": "19.2.15",
+    "@types/react-dom": "19.2.3",
+    "typescript": "5.8.3",
+    "vite": "^7.0.4"
+  }
+}

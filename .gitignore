@@ -8,3 +8,4 @@ src-tauri/gen/schemas/
 !.env.example
 .DS_Store
 Thumbs.db
+.cache/

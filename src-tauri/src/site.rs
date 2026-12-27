@@ -90,6 +90,35 @@ fn in_place(url: &Url) -> bool {
     can_navigate(url) && is_litera(url)
 }
 
+const DEFAULT_SIZE: (u32, u32) = (960, 720);
+const MIN_SIZE: (u32, u32) = (280, 160);
+
+fn size_path(_app: &AppHandle) -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    let dir = super::profile().ok()?;
+    #[cfg(not(windows))]
+    let dir = _app.path().app_config_dir().ok()?;
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir.join("reader-size.txt"))
+}
+
+fn parse_size(text: &str) -> Option<(u32, u32)> {
+    let (w, h) = text.trim().split_once('x')?;
+    let (w, h) = (w.parse().ok()?, h.parse().ok()?);
+    ((MIN_SIZE.0..=32768).contains(&w) && (MIN_SIZE.1..=32768).contains(&h)).then_some((w, h))
+}
+
+// Keep the same outer footprint when F2 removes the window frame.
+fn frame_size(window: &WebviewWindow) -> tauri::Result<(u32, u32)> {
+    let scale = window.scale_factor()?;
+    let outer = window.outer_size()?.to_logical::<u32>(scale);
+    let inner = window.inner_size()?.to_logical::<u32>(scale);
+    Ok((
+        outer.width.saturating_sub(inner.width),
+        outer.height.saturating_sub(inner.height),
+    ))
+}
+
 fn open_reader(
     app: &AppHandle,
     url: Url,
@@ -97,6 +126,12 @@ fn open_reader(
 ) -> tauri::Result<WebviewWindow> {
     let label = format!("reader-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let primary = popup.is_none();
+    let path = if primary { size_path(app) } else { None };
+    let (width, height) = path
+        .as_ref()
+        .and_then(|file| std::fs::read_to_string(file).ok())
+        .and_then(|text| parse_size(&text))
+        .unwrap_or(DEFAULT_SIZE);
     let parent = app.clone();
     let source_label = label.clone();
     let bridge_label = label.clone();
@@ -106,8 +141,9 @@ fn open_reader(
         .title("HushZlibReader")
         .transparent(true)
         .shadow(false)
-        .inner_size(960.0, 720.0)
-        .min_inner_size(280.0, 160.0)
+        .inner_size(width.into(), height.into())
+        .min_inner_size(MIN_SIZE.0.into(), MIN_SIZE.1.into())
+        .prevent_overflow()
         .center()
         .initialization_script(include_str!("../reader/navigation.js"))
         .on_navigation(move |target| {
@@ -199,7 +235,43 @@ fn open_reader(
     #[cfg(windows)]
     super::boss::disable_transitions(&reader);
     let handle = app.clone();
+    let frame = frame_size(&reader).unwrap_or_default();
+    let last = std::sync::Mutex::new(None);
     reader.on_window_event(move |event| {
+        if let Some(file) = &path {
+            match event {
+                WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+                    let Some(window) = handle.get_webview_window(&label) else {
+                        return;
+                    };
+                    if window.is_minimized().unwrap_or(true)
+                        || window.is_maximized().unwrap_or(true)
+                        || window.is_fullscreen().unwrap_or(true)
+                    {
+                        return;
+                    }
+                    let Ok(scale) = window.scale_factor() else {
+                        return;
+                    };
+                    let size = size.to_logical::<u32>(scale);
+                    let (dx, dy) = if window.is_decorated().unwrap_or(true) {
+                        (0, 0)
+                    } else {
+                        frame
+                    };
+                    *last.lock().unwrap() = Some((
+                        size.width.saturating_sub(dx).max(MIN_SIZE.0),
+                        size.height.saturating_sub(dy).max(MIN_SIZE.1),
+                    ));
+                }
+                WindowEvent::Destroyed => {
+                    if let Some((w, h)) = *last.lock().unwrap() {
+                        let _ = std::fs::write(file, format!("{w}x{h}"));
+                    }
+                }
+                _ => {}
+            }
+        }
         if let WindowEvent::Destroyed = event {
             if !handle
                 .webview_windows()
@@ -219,6 +291,15 @@ fn open_reader(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restore_only_valid_reader_sizes() {
+        assert_eq!(parse_size("540x410"), Some((540, 410)));
+        assert_eq!(parse_size("280x160"), Some(MIN_SIZE));
+        for bad in ["", "0x0", "120x800", "1024x0", "999999x600", "invalid"] {
+            assert_eq!(parse_size(bad), None);
+        }
+    }
 
     #[test]
     fn restores_the_exact_reading_link_but_not_login_or_callback_pages() {

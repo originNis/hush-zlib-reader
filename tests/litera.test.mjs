@@ -210,28 +210,3 @@ test("preview uses the hovered source and ignores late loads after dismissal", t
   key("F2");
   assert.equal(preview(), null);
 });
-
-test("resume restores relative scroll only when the reader has not restored progress", t => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  for (const initial of [0, 300]) {
-    const dom = new JSDOM(`<div id="controls"><button id="btnSideToggle"></button></div>
-      <div id="progressBar"></div><div id="idrviewer">
-      <div id="viewport-root" style="overflow-y:auto"><section class="book-section"></section></div></div>`,
-      { runScripts: "outside-only", url: "https://reader.example/read/hash/book/a/title?token=private" });
-    const { window } = dom;
-    t.after(() => window.close());
-    window.setTimeout = globalThis.setTimeout;
-    window.clearTimeout = globalThis.clearTimeout;
-    window.localStorage.setItem("hush:scroll:a", JSON.stringify({ top: 125, range: 500 }));
-    const area = window.document.querySelector("#viewport-root");
-    Object.defineProperties(area, { clientHeight: { value: 300 }, scrollHeight: { value: 1300 } });
-    area.scrollTop = initial;
-    window.eval(script.replace("/* HUSH_RESUMING */false", "true"));
-    t.mock.timers.tick(1000);
-    assert.equal(area.scrollTop, initial || 250);
-    area.scrollTop = 620;
-    area.dispatchEvent(new window.Event("scroll"));
-    window.dispatchEvent(new window.Event("pagehide"));
-    assert.deepEqual(JSON.parse(window.localStorage.getItem("hush:scroll:a")), { top: 620, range: 1000 });
-  }
-});

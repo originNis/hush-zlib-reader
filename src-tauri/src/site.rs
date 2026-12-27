@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tauri::webview::{NewWindowFeatures, NewWindowResponse};
 use tauri::{
-    AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, EventTarget, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -29,13 +30,15 @@ pub async fn open_site(
     if window.label() != "main" {
         return Err("只允许从启动页打开书库".into());
     }
-    let (url, follow) = if resume.unwrap_or(false) {
-        let saved = crate::resume::last_page(window.clone())?.ok_or("还没有阅读记录")?;
-        (site_url(&saved.address)?, saved.reading)
+    let url = if resume.unwrap_or(false) {
+        Url::parse(&address)
+            .ok()
+            .filter(can_resume)
+            .ok_or("上次地址不可用，请从首页进入")?
     } else {
-        (site_url(&address)?, false)
+        site_url(&address)?
     };
-    open_reader(window.app_handle(), url, None, follow).map_err(|e| e.to_string())?;
+    open_reader(window.app_handle(), url, None).map_err(|e| e.to_string())?;
     window.hide().map_err(|e| e.to_string())
 }
 
@@ -45,12 +48,23 @@ fn can_navigate(url: &Url) -> bool {
         || (url.scheme() == "https" && url.username().is_empty() && url.password().is_none())
 }
 
-pub(super) fn is_litera(url: &Url) -> bool {
+fn is_litera(url: &Url) -> bool {
     let host = url.host_str().unwrap_or_default();
     url.scheme() == "https"
         && ((host.starts_with("reader.") && url.path().starts_with("/read/"))
             || host == "litera-reader.com"
             || host.ends_with(".litera-reader.com"))
+}
+
+// Do not remember authentication, callback or unrelated external pages.
+fn can_resume(url: &Url) -> bool {
+    let path = url.path();
+    url.scheme() == "https"
+        && can_navigate(url)
+        && ((is_litera(url) && path.starts_with("/read/"))
+            || path.starts_with("/book/")
+            || path.starts_with("/s/")
+            || path == "/profile")
 }
 
 // The remote page can only change its own frame, never the launcher or other windows.
@@ -80,12 +94,9 @@ fn open_reader(
     app: &AppHandle,
     url: Url,
     popup: Option<(NewWindowFeatures, String)>,
-    follow: bool,
 ) -> tauri::Result<WebviewWindow> {
     let label = format!("reader-{}", NEXT.fetch_add(1, Ordering::Relaxed));
-    let history = (popup.is_none() && !is_litera(&url))
-        .then(|| std::sync::Mutex::new(crate::resume::Tracker::new(url.clone(), follow)));
-    let restoring = std::sync::atomic::AtomicBool::new(follow);
+    let primary = popup.is_none();
     let parent = app.clone();
     let source_label = label.clone();
     let bridge_label = label.clone();
@@ -129,20 +140,21 @@ fn open_reader(
             true
         })
         .on_page_load(move |view, page| {
-            if page.event() == tauri::webview::PageLoadEvent::Finished {
-                if let Some(history) = &history {
-                    history.lock().unwrap().loaded(&view, page.url());
-                }
+            if primary
+                && page.event() == tauri::webview::PageLoadEvent::Finished
+                && can_resume(page.url())
+            {
+                // Send only to the local launcher, never broadcast a signed URL to other webviews.
+                let _ = view.emit_to(
+                    EventTarget::webview_window("main"),
+                    "last-page",
+                    page.url().as_str(),
+                );
             }
             if page.event() == tauri::webview::PageLoadEvent::Started {
                 let _ = view.set_decorations(true);
             } else if is_litera(page.url()) {
-                let resume = restoring.swap(false, Ordering::Relaxed);
                 let script = include_str!("../reader/litera.js")
-                    .replace(
-                        "/* HUSH_RESUMING */false",
-                        if resume { "true" } else { "false" },
-                    )
                     .replace("/* HUSH_IMAGES */", include_str!("../reader/images.js"))
                     .replace("/* HUSH_CSS */", include_str!("../reader/litera.css"));
                 if view.eval(&script).is_err() {
@@ -169,12 +181,7 @@ fn open_reader(
             }
             // Share the opener's WebView2 environment or WKWebView configuration.
             let blank = Url::parse("about:blank").unwrap();
-            match open_reader(
-                &parent,
-                blank,
-                Some((features, source_label.clone())),
-                false,
-            ) {
+            match open_reader(&parent, blank, Some((features, source_label.clone()))) {
                 Ok(window) => NewWindowResponse::Create { window },
                 Err(error) => {
                     eprintln!("Cannot create reader window: {error}");
@@ -210,6 +217,24 @@ fn open_reader(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restores_the_exact_reading_link_but_not_login_or_callback_pages() {
+        let link =
+            "https://reader.example/read/hash/book/id?extension=epub&signature=sample#chapter";
+        let url = Url::parse(link).unwrap();
+        assert!(can_resume(&url));
+        assert_eq!(url.as_str(), link);
+        for url in [
+            "https://example.org/login?callback=x",
+            "https://example.org/auth",
+            "https://example.org/read/id",
+            "file:///book/1",
+            "https://u@reader.example/read/id",
+        ] {
+            assert!(!can_resume(&Url::parse(url).unwrap()));
+        }
+    }
 
     #[test]
     fn reader_links_replace_the_current_page_but_login_popups_do_not() {

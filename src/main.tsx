@@ -1,15 +1,27 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { ArrowUpRight, Bookmark, ChevronRight, Globe2, RotateCcw } from "lucide-react";
 import "./style.css";
 
 const defaultSite = "https://z-library.sk/";
 const key = "library-url";
-type BookmarkInfo = { address: string; reading: boolean };
+const lastKey = "last-page";
 
-function pageLabel(address: string) {
-  const url = new URL(address);
+function savedPage() {
+  const saved = localStorage.getItem(lastKey);
+  if (!saved) return null;
+  try {
+    const url = new URL(saved);
+    return url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function pageLabel(url: URL) {
+  if (url.pathname.startsWith("/read/") && !url.pathname.includes("/book/")) return "上次阅读的书籍";
   const slug = url.pathname.split("/").filter(Boolean).at(-1) || "";
   try {
     return decodeURIComponent(slug).replace(/\.html?$/i, "").replaceAll("-", " ") || url.hostname;
@@ -20,31 +32,24 @@ function pageLabel(address: string) {
 
 function Launcher() {
   const [site, setSite] = useState(() => localStorage.getItem(key) || defaultSite);
-  const [last, setLast] = useState<BookmarkInfo | null>(null);
+  const [last, setLast] = useState(savedPage);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const refresh = () => {
-      if (!document.hidden) {
-        invoke<BookmarkInfo | null>("last_page").then(setLast).catch(e => setError(String(e)));
-      }
-    };
-    refresh();
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
+    const subscription = listen<string>("last-page", ({ payload }) => {
+      localStorage.setItem(lastKey, payload);
+      setLast(savedPage());
+    }, { target: { kind: "WebviewWindow", label: "main" } });
+    return () => { void subscription.then(stop => stop()); };
   }, []);
 
   async function open(resume: boolean) {
     setBusy(true);
     setError("");
     try {
-      const url = new URL(resume && last ? last.address : site.trim());
-      if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+      const url = new URL(resume && last ? last.href : site.trim());
+      if (url.protocol !== "https:" || url.username || url.password || (!resume && (url.search || url.hash))) {
         throw new TypeError();
       }
       await invoke("open_site", { address: url.href, resume });
@@ -65,12 +70,12 @@ function Launcher() {
     <header><img src="/mark.svg" width="34" alt="" />HushZlibReader</header>
     <h1>从哪里开始阅读？</h1>
     <button className="resume" disabled={busy || !last} onClick={() => open(true)}
-      title={last?.address}>
+      title={last?.hostname}>
       <Bookmark size={21} aria-hidden="true" />
       <span>
-        <strong>{last?.reading ? "继续上次阅读" : "打开上次页面"}</strong>
+        <strong>{last?.pathname.startsWith("/read/") ? "继续上次阅读" : "打开上次页面"}</strong>
         <span className="location">
-          {last ? new URL(last.address).hostname + " · " + pageLabel(last.address) : "首次浏览后，这里会显示上次打开的页面"}
+          {last ? last.hostname + " · " + pageLabel(last) : "搜索或打开图书后，即可从这里继续"}
         </span>
       </span>
       <ChevronRight size={18} aria-hidden="true" />

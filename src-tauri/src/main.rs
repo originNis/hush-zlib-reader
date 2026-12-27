@@ -1,6 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod resume;
 mod site;
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
@@ -8,7 +7,6 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             site::open_site,
-            resume::last_page,
             site::reader_frame
         ])
         .setup(|app| {

@@ -1,0 +1,94 @@
+// Only run on the top-level Litera viewer. Never read book contents or session URLs.
+(() => {
+  if (window !== window.top || document.getElementById("hush-tools")) return;
+  const root = document.documentElement;
+  const viewer = "#idrviewer #viewport-root";
+  const selector = viewer + " .book-section";
+  const litera = () => document.querySelector("#controls #btnSideToggle") &&
+    document.getElementById("progressBar") && document.querySelector(selector);
+
+  function install() {
+    if (document.getElementById("hush-tools")) return;
+    const style = document.createElement("style");
+    style.textContent = `/* HUSH_CSS */`;
+    document.head.append(style);
+    const host = document.createElement("div");
+    host.id = "hush-tools";
+    const panel = host.attachShadow({ mode: "open" });
+    panel.innerHTML = `
+      <style>
+        :host { all: initial; position: fixed; top: 58px; right: 14px; z-index: 2147483646 }
+        section { display: flex; gap: 9px; align-items: center; color: #f6fff9;
+          padding: 5px; background: #153e36; border-radius: 14px;
+          box-shadow: 0 3px 16px #09282226; font: 13px/1.4 system-ui,sans-serif }
+        button { background: none; border: 0; color: inherit; font: inherit;
+          padding: 6px 10px; border-radius: 10px; cursor: pointer }
+        button:hover, button:focus-visible { background: #ffffff26 }
+        label { display: flex; align-items: center; gap: 6px }
+        input { width: 78px; accent-color: #a3e1c1; margin: 0 }
+        output { min-width: 36px; font-variant-numeric: tabular-nums }
+        :host(:not([active])) .focus { display: none }
+        :host([active]) { top: 0; right: 0; padding: 8px; opacity: 0; transition: opacity .14s }
+        :host([active]:hover), :host([active]:focus-within) { opacity: 1 }
+        @media (max-width: 380px) { section { gap: 2px } input { width: 44px } }
+      </style>
+      <section aria-label="阅读工具">
+        <label class="focus">底色<input type="range" min="0" max="100" value="0" aria-label="背景不透明度"><output>0%</output></label>
+        <button class="focus" id="ink" title="切换黑白字色">白字</button>
+        <button id="toggle" title="切换纯文字模式 (F2)">纯文字 · F2</button>
+      </section>`;
+    document.body.append(host);
+
+    const toggle = panel.getElementById("toggle");
+    const slider = panel.querySelector("input");
+    const ink = panel.getElementById("ink");
+    let active = false;
+    let lightText = false;
+
+    function paint() {
+      const opacity = Number(slider.value) / 100;
+      panel.querySelector("output").textContent = slider.value + "%";
+      root.style.setProperty("--hush-paper", lightText
+        ? "rgba(15,22,22," + opacity + ")" : "rgba(250,249,242," + opacity + ")");
+      root.style.setProperty("--hush-ink", lightText ? "#ffffff" : "#17231f");
+      root.style.setProperty("--hush-halo", lightText ? "#000a" : "#fffc");
+      ink.textContent = lightText ? "黑字" : "白字";
+    }
+
+    function switchMode(next) {
+      active = next;
+      root.toggleAttribute("data-hush", active);
+      host.toggleAttribute("active", active);
+      toggle.textContent = active ? "还原" : "纯文字 · F2";
+      toggle.setAttribute("aria-pressed", String(active));
+      if (active) paint();
+      else for (const key of ["paper", "ink", "halo"]) root.style.removeProperty("--hush-" + key);
+      panel.activeElement?.blur();
+      window.dispatchEvent(new Event("resize"));
+    }
+
+    toggle.onclick = () => switchMode(!active);
+    slider.oninput = paint;
+    slider.onchange = () => slider.blur();
+    ink.onclick = () => { lightText = !lightText; paint(); ink.blur(); };
+    window.addEventListener("keydown", event => {
+      if (event.repeat || event.isComposing || event.target?.isContentEditable ||
+          event.target?.matches?.("input, textarea, select")) return;
+      if (event.key !== "F2" && !(active && event.key === "Escape")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      switchMode(!active);
+    }, true);
+  }
+
+  if (litera()) return install();
+  // Chapters can arrive long after the document is ready.
+  const observer = new MutationObserver(() => {
+    if (litera()) {
+      observer.disconnect();
+      install();
+    }
+  });
+  window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+  observer.observe(root, { childList: true, subtree: true });
+})();

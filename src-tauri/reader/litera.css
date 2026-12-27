@@ -1,0 +1,28 @@
+/* Leave the original pagination, selection and scroll listeners intact. */
+html[data-hush] {
+  background: var(--hush-paper) !important;
+  color-scheme: normal !important;
+}
+html[data-hush] :is(body, body *:has(#idrviewer), #idrviewer, #idrviewer *) {
+  background: transparent !important;
+  box-shadow: none !important;
+  scrollbar-width: none !important;
+}
+html[data-hush] :is(header:has(#controls), #controls, #progressBar, #sidebar,
+  #btnSideToggle, #btnBookmarksSidebar, #social-tags-root, #feedback-root,
+  #feedback-prompt-root, #idrviewer .book-section img, #idrviewer .book-section svg,
+  #idrviewer .book-section video) {
+  display: none !important;
+}
+html[data-hush] #idrviewer {
+  inset: 0 !important;
+  height: 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+html[data-hush] #viewport-root :is(.book-section, .book-section *) {
+  color: var(--hush-ink) !important;
+  -webkit-text-fill-color: var(--hush-ink) !important;
+  text-shadow: 0 1px 2px var(--hush-halo) !important;
+}
+html[data-hush] #idrviewer ::-webkit-scrollbar { display: none }

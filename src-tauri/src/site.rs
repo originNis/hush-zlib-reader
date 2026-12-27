@@ -36,6 +36,14 @@ fn can_navigate(url: &Url) -> bool {
         || (url.scheme() == "https" && url.username().is_empty() && url.password().is_none())
 }
 
+fn is_litera(url: &Url) -> bool {
+    let host = url.host_str().unwrap_or_default();
+    url.scheme() == "https"
+        && ((host.starts_with("reader.") && url.path().starts_with("/read/"))
+            || host == "litera-reader.com"
+            || host.ends_with(".litera-reader.com"))
+}
+
 fn open_reader(
     app: &AppHandle,
     url: Url,
@@ -45,11 +53,20 @@ fn open_reader(
     let parent = app.clone();
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
         .title("HushZlibReader")
+        .transparent(true)
+        .shadow(false)
         .inner_size(960.0, 720.0)
         .min_inner_size(280.0, 160.0)
         .center()
         .on_navigation(can_navigate)
         .on_page_load(|view, page| {
+            if page.event() == tauri::webview::PageLoadEvent::Finished && is_litera(page.url()) {
+                let script = include_str!("../reader/litera.js")
+                    .replace("/* HUSH_CSS */", include_str!("../reader/litera.css"));
+                if view.eval(&script).is_err() {
+                    eprintln!("Could not load the Litera controls");
+                }
+            }
             if let Some(host) = page.url().host_str() {
                 let _ = view.set_title(&format!("{host}  ·  HushZlibReader"));
             }

@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
+use tauri::webview::{NewWindowFeatures, NewWindowResponse};
 use tauri::{
     AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
@@ -25,18 +26,52 @@ pub async fn open_site(window: WebviewWindow, address: String) -> Result<(), Str
         return Err("只允许从启动页打开书库".into());
     }
     let url = site_url(&address)?;
-    open_reader(window.app_handle(), url).map_err(|e| e.to_string())?;
+    open_reader(window.app_handle(), url, None).map_err(|e| e.to_string())?;
     window.hide().map_err(|e| e.to_string())
 }
 
-fn open_reader(app: &AppHandle, url: Url) -> tauri::Result<WebviewWindow> {
+// Litera can open an empty tab first and assign the book URL afterwards.
+fn can_navigate(url: &Url) -> bool {
+    url.as_str() == "about:blank"
+        || (url.scheme() == "https" && url.username().is_empty() && url.password().is_none())
+}
+
+fn open_reader(
+    app: &AppHandle,
+    url: Url,
+    popup: Option<NewWindowFeatures>,
+) -> tauri::Result<WebviewWindow> {
     let label = format!("reader-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+    let parent = app.clone();
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
         .title("HushZlibReader")
         .inner_size(960.0, 720.0)
         .min_inner_size(280.0, 160.0)
         .center()
-        .on_navigation(|url| url.scheme() == "https");
+        .on_navigation(can_navigate)
+        .on_page_load(|view, page| {
+            if let Some(host) = page.url().host_str() {
+                let _ = view.set_title(&format!("{host}  ·  HushZlibReader"));
+            }
+        })
+        .on_new_window(move |target, features| {
+            if !can_navigate(&target) {
+                return NewWindowResponse::Deny;
+            }
+            // Share the opener's WebView2 environment or WKWebView configuration.
+            let blank = Url::parse("about:blank").unwrap();
+            match open_reader(&parent, blank, Some(features)) {
+                Ok(window) => NewWindowResponse::Create { window },
+                Err(error) => {
+                    eprintln!("Cannot create reader window: {error}");
+                    NewWindowResponse::Deny
+                }
+            }
+        });
+    let builder = match popup {
+        Some(features) => builder.window_features(features),
+        None => builder,
+    };
     #[cfg(windows)]
     let builder = builder.data_directory(super::profile()?);
     let reader = builder.build()?;
@@ -61,6 +96,21 @@ fn open_reader(app: &AppHandle, url: Url) -> tauri::Result<WebviewWindow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn handles_intermediate_popup_without_allowing_local_navigation() {
+        for url in ["about:blank", "https://litera-reader.com/book?id=10"] {
+            assert!(can_navigate(&Url::parse(url).unwrap()));
+        }
+        for url in [
+            "file:///secret",
+            "javascript:void(0)",
+            "tauri://localhost",
+            "http://example.org",
+        ] {
+            assert!(!can_navigate(&Url::parse(url).unwrap()));
+        }
+    }
 
     #[test]
     fn accepts_new_library_hosts_but_not_credentials_or_session_links() {

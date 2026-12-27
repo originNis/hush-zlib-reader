@@ -5,25 +5,98 @@ function collapseImages(selector) {
   const markers = new Map();
   const events = new AbortController();
   const options = { signal: events.signal };
-  let current, timer, preview;
+  let current, timer, preview, stopLoading;
 
   function dismiss() {
     clearTimeout(timer);
+    stopLoading?.();
+    stopLoading = undefined;
     preview?.remove();
     current?.removeAttribute("data-preview");
     current?.setAttribute("aria-expanded", "false");
     preview = current = null;
   }
 
-  function imageSource(art) {
-    const img = art.matches("img") ? art : art.querySelector("img");
-    if (img) return img.currentSrc || img.src || img.dataset.src;
-    if (art.matches("svg")) {
-      const svg = new XMLSerializer().serializeToString(art);
-      return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    }
+  function backgroundSource(art) {
     const background = getComputedStyle(art).backgroundImage;
     return /^url\(["']?(.+?)["']?\)$/.exec(background)?.[1];
+  }
+
+  function usable(image) {
+    return image.naturalWidth > 2 && image.naturalHeight > 2 &&
+      Math.max(image.naturalWidth, image.naturalHeight) >= 12;
+  }
+
+  function sources(art) {
+    const img = art.matches("img") ? art : art.querySelector("img");
+    if (img) {
+      const lazy = [img.dataset.src, img.dataset.original, img.dataset.lazySrc,
+        img.dataset.originalSrc, img.dataset.url];
+      const urls = [img.currentSrc, img.src];
+      // A successfully loaded 1×1 spacer is not an illustration.
+      return usable(img)
+        ? [...urls, ...lazy, backgroundSource(img)]
+        : [...lazy, ...urls, backgroundSource(img)];
+    }
+    if (art.matches("svg")) {
+      // EPUB covers often wrap a single external image in an SVG. A data
+      // URL SVG cannot fetch that external resource, so prefer it directly.
+      const embedded = art.querySelector("image");
+      const href = embedded?.getAttribute("href") || embedded?.getAttribute("xlink:href");
+      const copy = art.cloneNode(true);
+      copy.removeAttribute("data-hush-art");
+      const svg = new XMLSerializer().serializeToString(copy);
+      return [href, "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)];
+    }
+    return [backgroundSource(art)];
+  }
+
+  function loadPreview(art, card, width, height) {
+    // Keep site-wide img rules (including !important) out of the preview.
+    const content = card.attachShadow({ mode: "open" });
+    const attempted = new Set();
+    const observer = new MutationObserver(load);
+    let pending;
+    function stop() {
+      observer.disconnect();
+      art.removeEventListener("load", load, true);
+      if (pending) pending.onload = pending.onerror = null;
+    }
+    function load() {
+      if (pending) return;
+      const url = sources(art).find(src => src && !attempted.has(src));
+      if (!url) {
+        // A lazy loader may still replace the source while the pointer rests.
+        content.textContent = "图片未载入，按 F2 查看原页";
+        return;
+      }
+      attempted.add(url);
+      content.textContent = "正在载入图片…";
+      const image = document.createElement("img");
+      pending = image;
+      image.alt = art.querySelector("img")?.alt || art.getAttribute("alt") || "插图";
+      image.onerror = () => {
+        image.onload = image.onerror = null;
+        pending = undefined;
+        load();
+      };
+      image.onload = () => {
+        const w = image.naturalWidth, h = image.naturalHeight;
+        if (!usable(image)) return image.onerror();
+        stop();
+        const scale = Math.min(width / w, height / h, 1);
+        Object.assign(image.style, {
+          display: "block", borderRadius: "6px", objectFit: "contain",
+          width: Math.round(w * scale) + "px", height: Math.round(h * scale) + "px"
+        });
+        content.replaceChildren(image);
+      };
+      image.src = url;
+    }
+    observer.observe(art, { attributes: true, subtree: true, childList: true });
+    art.addEventListener("load", load, true);
+    load();
+    return stop;
   }
 
   function expand(art, marker) {
@@ -43,18 +116,9 @@ function collapseImages(selector) {
     card.style.left = center + "px";
     card.style[below ? "top" : "bottom"] =
       (below ? box.bottom : innerHeight - box.top) + 8 + "px";
-    const image = document.createElement("img");
-    image.alt = art.querySelector("img")?.alt || art.getAttribute("alt") || "插图";
-    image.style.maxWidth = width - 12 + "px";
-    image.style.maxHeight = Math.max(24, space - 36) + "px";
-    card.textContent = "正在载入图片…";
-    image.onload = () => card.replaceChildren(image);
-    image.onerror = () => { card.textContent = "图片未载入，按 F2 查看原页"; };
-    const src = imageSource(art);
-    if (src) image.src = src;
-    else image.onerror();
     preview = card;
     document.body.append(card);
+    stopLoading = loadPreview(art, card, width - 12, Math.max(24, space - 36));
   }
 
   function mark(art) {
@@ -62,7 +126,7 @@ function collapseImages(selector) {
         art.parentElement?.closest("picture, svg")) return;
     if (!art.matches("picture, img, svg")) {
       // Never collapse text or a caption along with a CSS illustration.
-      if (art.children.length || art.textContent.trim() || !imageSource(art)) return;
+      if (art.children.length || art.textContent.trim() || !backgroundSource(art)) return;
     }
     const marker = document.createElement("span");
     marker.className = "hush-image";

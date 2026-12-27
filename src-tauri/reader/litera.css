@@ -34,7 +34,14 @@ html[data-hush] #idrviewer ::-webkit-scrollbar { display: none }
 /* The marker follows the surrounding text. The preview is outside the
    paginated container so opening it cannot shift the reader's position. */
 html[data-hush] #idrviewer #viewport-root .book-section [data-hush-art] {
-  display: none !important;
+  /* Let the site's lazy loader see the original near the marker. */
+  position: absolute !important;
+  display: block !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
 }
 html[data-hush] #idrviewer #viewport-root .book-section .hush-image {
   display: inline-block !important;
@@ -74,6 +81,12 @@ html[data-hush] #idrviewer #viewport-root .book-section .hush-image:is(:hover,:f
 }
 #hush-preview {
   position: fixed;
+  display: grid;
+  place-items: center;
+  min-width: 124px;
+  min-height: 32px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   transform: translateX(-50%);
   z-index: 2147483647;
   pointer-events: none;
@@ -83,11 +96,4 @@ html[data-hush] #idrviewer #viewport-root .book-section .hush-image:is(:hover,:f
   box-shadow: 0 6px 28px #08191042, 0 0 0 1px #132f2724;
   font: 13px/1.5 system-ui, sans-serif;
   color: #174e41;
-}
-#hush-preview img {
-  display: block;
-  width: auto;
-  height: auto;
-  margin: 0;
-  border-radius: 6px;
 }

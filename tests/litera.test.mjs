@@ -113,7 +113,8 @@ test("F2 substitutes one inline marker per illustration, then restores the origi
   assert.equal(el("p").textContent, "第一段[图片]下一段");
   assert.equal(markers().length, 3);
   for (const selector of ["picture", "svg", "figure"]) {
-    assert.equal(css(selector).display, "none", selector);
+    assert.equal(css(selector).opacity, "0", selector);
+    assert.equal(css(selector).position, "absolute", selector);
   }
   assert.equal(css(".hush-image").display, "inline-block");
   assert.equal(css("#progressBar").display, "none");
@@ -179,7 +180,13 @@ test("preview uses the hovered source and ignores late loads after dismissal", t
   const requests = [];
   t.mock.method(doc, "createElement", tag => {
     const node = create(tag);
-    if (tag === "img") requests.push(node);
+    if (tag === "img") {
+      Object.defineProperties(node, {
+        naturalWidth: { value: 800 },
+        naturalHeight: { value: 600 }
+      });
+      requests.push(node);
+    }
     return node;
   });
   hover(0);
@@ -191,14 +198,14 @@ test("preview uses the hovered source and ignores late loads after dismissal", t
   hover(1);
   t.mock.timers.tick(1000);
   requests[0].dispatchEvent(new window.Event("load"));
-  assert.equal(preview().querySelector("img"), null);
+  assert.equal(preview().shadowRoot.querySelector("img"), null);
   requests[1].dispatchEvent(new window.Event("load"));
-  assert.match(preview().querySelector("img").src, /^data:image\/svg\+xml/);
+  assert.match(preview().shadowRoot.querySelector("img").src, /^data:image\/svg\+xml/);
   hover(2);
   t.mock.timers.tick(1000);
   assert.equal(requests[2].getAttribute("src"), "cover.png");
   requests[2].dispatchEvent(new window.Event("error"));
-  assert.match(preview().textContent, /F2/);
+  assert.match(preview().shadowRoot.textContent, /F2/);
   key("F2");
   assert.equal(preview(), null);
 });

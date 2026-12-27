@@ -44,40 +44,22 @@ html[data-hush] #idrviewer #viewport-root .book-section [data-hush-art] {
   overflow: hidden !important;
 }
 html[data-hush] #idrviewer #viewport-root .book-section .hush-image {
-  display: inline-block !important;
-  position: relative !important;
-  margin: 0 .18em !important;
-  padding: 0 .35em !important;
-  border-radius: .3em;
-  background: #dcf5eb !important;
-  color: #165745 !important;
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  font: inherit !important;
+  color: inherit !important;
   -webkit-text-fill-color: currentColor !important;
-  text-shadow: none !important;
-  font: 600 .88em/1.4 system-ui, sans-serif !important;
+  text-shadow: inherit !important;
   white-space: nowrap !important;
-  box-shadow: inset 0 -1px #50a38b !important;
   cursor: zoom-in;
-  user-select: none;
-  transition: background-color .14s, color .14s;
+  transition: color .15s;
 }
 html[data-hush] #idrviewer #viewport-root .book-section .hush-image:is(:hover,:focus-visible,[data-preview]) {
-  background: #135c4a !important;
-  color: white !important;
-}
-.hush-image[data-preview]::after {
-  content: "";
-  position: absolute;
-  inset: auto 3px 0;
-  height: 2px;
-  background: #92ebc8;
-  transform-origin: left;
-}
-.hush-image[data-preview="waiting"]::after {
-  animation: hush-wait 1s linear;
-}
-@keyframes hush-wait { from { transform: scaleX(0) } to { transform: scaleX(1) } }
-@media (prefers-reduced-motion: reduce) {
-  .hush-image[data-preview="waiting"]::after { animation: none }
+  color: color-mix(in srgb, var(--hush-ink) 72%, #3ca889) !important;
 }
 #hush-preview {
   position: fixed;

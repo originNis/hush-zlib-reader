@@ -116,7 +116,8 @@ test("F2 substitutes one inline marker per illustration, then restores the origi
     assert.equal(css(selector).opacity, "0", selector);
     assert.equal(css(selector).position, "absolute", selector);
   }
-  assert.equal(css(".hush-image").display, "inline-block");
+  assert.equal(css(".hush-image").display, "inline");
+  assert.equal(css(".hush-image").backgroundColor, "rgba(0, 0, 0, 0)");
   assert.equal(css("#progressBar").display, "none");
   key("F2");
   assert.equal(markers().length, 0);

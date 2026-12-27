@@ -35,9 +35,14 @@ window.onload = async () => {
   window.dispatchEvent(new KeyboardEvent("keydown", {key:"F2"}));
   const sizes = [];
   for (const [i, marker] of [...document.querySelectorAll(".hush-image")].entries()) {
+    const before = getComputedStyle(marker).color;
+    const text = getComputedStyle(marker.parentElement);
+    if (before !== text.color || getComputedStyle(marker).font !== text.font) throw Error("marker typography");
     marker.dispatchEvent(new MouseEvent("mouseenter"));
     if (i === 3) setTimeout(() => marker.nextElementSibling.src = "${art}", 1050);
     await wait(1350);
+    const style = getComputedStyle(marker);
+    if (style.color === before || style.backgroundColor !== "rgba(0, 0, 0, 0)") throw Error("marker hover");
     const card = document.querySelector("#hush-preview");
     const content = card?.shadowRoot || card;
     const img = content?.querySelector("img,canvas");

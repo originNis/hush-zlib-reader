@@ -11,7 +11,7 @@ A desktop reader for reflowable Litera books opened from Z-Library. Fade the pap
 1. Select **进入 Z-Library** to open the library. To change the HTTPS address, open **设置** in the top right of the launcher and select **保存** to save. Close all library and reader windows to return to the launcher.
 2. Search for a book and select **Read Online** on its detail page. Read in the same window and press **F3** to go back.
 3. Once text loads, click **纯文字** or press **F2**. The toolbar, progress bar and sidebar disappear. The paper starts fully transparent. Each illustration becomes an inline `[图片]` marker. The marker matches the text and changes color slightly on hover. Hover for one second to preview it and move away to dismiss it, or focus the marker with Tab and press Enter.
-4. Move the pointer to the top right to drag the window, change paper opacity or switch between dark and light text. **Esc** or **F2** restores the original controls.
+4. In text mode the toolbar stays hidden, even on hover. Hold **Alt** (Mac **Option**) and drag to move the window. Use the same modifier with **↑ / ↓** for paper opacity or **I** to switch text color. **Esc** or **F2** restores the original controls.
 
 Select **设置** to the left of **纯文字** for the same settings as on the launcher. The panel closes when the pointer leaves. Select **保存** to apply changes to the library address or boss key. The reader also lets you adjust text transparency immediately from 0% (opaque) to 100% (invisible). Both reading modes share the setting, stored locally per reader origin. Images and paper opacity remain unchanged.
 

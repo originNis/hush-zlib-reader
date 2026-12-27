@@ -2,20 +2,38 @@
 
 **简体中文** · [English](./README.en.md)
 
-HushZlibReader 是一款为 Z-Library 在线阅读设计的轻量桌面阅读器，目标平台为 Windows 和 macOS。
+在桌面上阅读 Z-Library 的 Litera 流式电子书。可单独降低纸张底色的不透明度，保留清晰的文字。
 
-**项目处于规划阶段，尚无可运行版本。**
+**开发预览** · Windows 与 macOS 为目标平台。尚未发布正式安装包。
 
-## 计划中的阅读体验
+## 试读
 
-- 从 Z-Library 进入 Litera Reader 后，一键隐藏进度条、工具栏和侧边按钮，随时恢复原界面。
-- 单独调节背景透明度，让正文保持不透明。
-- 拖动、缩放或置顶无边框窗口，用全局快捷键隐藏和恢复窗口。
+1. 确认启动页上的 HTTPS 书库入口，点击「保存并进入书库」。入口只保存在本机。换域名时，关闭所有书库和阅读窗口即可返回启动页。
+2. 搜索图书，打开详情并选 **Read Online**。也可从启动页进入 Litera 官网，点击「打开示例书」。
+3. 等正文出现，点右上角「纯文字」或按 **F2**。进度条、目录和工具栏收起，背景默认全透明。
+4. 鼠标移到右上角可调节底色、切换黑白字色或拖动窗口。按 **Esc** 或 **F2** 还原，使用原站目录和阅读设置。
 
-计划采用 Tauri 2、Rust、React 和 TypeScript。两个平台的网页兼容性和透明效果仍需验证。
+只在识别到 Litera 的可重排文字后提供纯文字按钮。图片、扫描件、PDF 和部分特殊排版不适用。仅使用你有权访问的内容。请确认域名可信后再登录，勿分享带有临时凭据的阅读链接。
 
-本项目独立开发，与 Z-Library 和 Litera Reader 无官方关联。
+## 本地开发
 
-## 许可
+需要 Node.js 24、pnpm 11、稳定版 Rust 和 [Tauri 2 平台依赖](https://v2.tauri.app/start/prerequisites/)。Windows 使用 WebView2，macOS 使用 WKWebView，透明窗口启用了 macOS 私有 API。
 
-[MIT](./LICENSE)
+Windows 开发时，先在项目根目录的独立 PowerShell 7 会话执行 `. ./scripts/env.ps1`，将临时文件、构建缓存和 WebView2 数据留在项目所在盘。Rust 与 pnpm 的共享依赖沿用机器上的工具链配置。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm desktop
+```
+
+以下命令仅做检查和构建，不启动阅读器。
+
+```sh
+pnpm test
+cargo test --manifest-path src-tauri/Cargo.toml
+pnpm exec tauri build --no-bundle
+```
+
+Windows 可执行文件在 `src-tauri/target/release/hush-zlib-reader.exe`。直接运行时默认在程序旁的 `HushZlibReader.data` 存储浏览数据，可通过 `WEBVIEW2_USER_DATA_FOLDER` 指定其他目录。
+
+[MIT](./LICENSE) · 独立项目，与 Z-Library 和 Litera Reader 无官方关联。

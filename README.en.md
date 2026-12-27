@@ -2,20 +2,38 @@
 
 [简体中文](./README.md) · **English**
 
-HushZlibReader is a lightweight desktop reader planned for Z-Library on Windows and macOS.
+A desktop reader for reflowable Litera books opened from Z-Library. Fade the paper behind the text without dimming the letters.
 
-**The project is in the planning stage. No runnable build is available yet.**
+**Development preview** for Windows and macOS. No installer has been released.
 
-## Planned reading experience
+## Try it
 
-- Open Litera Reader from Z-Library and toggle the progress bar, toolbar and sidebar controls together.
-- Adjust background transparency while keeping the text fully opaque.
-- Move, resize or pin a borderless window and use a global shortcut to hide or restore it.
+1. Verify the HTTPS library address on the start screen and select **保存并进入书库**. The address is stored locally. Close all library and reader windows to edit it again.
+2. Search for a book and select **Read Online** on its detail page. Alternatively, open the Litera demo from the start screen and choose the sample book.
+3. Once text loads, click **纯文字** or press **F2**. The toolbar, progress bar and sidebar disappear. The paper starts fully transparent.
+4. Move the pointer to the top right to drag the window, change paper opacity or switch between dark and light text. **Esc** or **F2** restores the original controls.
 
-The planned stack is Tauri 2, Rust, React and TypeScript. Web compatibility and transparency still need testing on both platforms.
+Text mode requires a recognizable Litera text layout. Scans, image-only books, PDFs and some custom layouts are unsupported. Use content you have permission to access. Verify the domain before signing in and keep temporary reading links private.
 
-This independent project is unaffiliated with Z-Library and Litera Reader.
+## Development
 
-## License
+Install Node.js 24, pnpm 11, stable Rust and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/). The app uses WebView2 on Windows and WKWebView on macOS. Transparent windows require the macOS private API option.
 
-[MIT](./LICENSE)
+On Windows, run `. ./scripts/env.ps1` first in a dedicated PowerShell 7 session from the project root to keep temporary files, build caches and WebView2 data on the project drive. Shared Rust and pnpm dependencies use the configured toolchain locations.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm desktop
+```
+
+To test and build without launching the reader:
+
+```sh
+pnpm test
+cargo test --manifest-path src-tauri/Cargo.toml
+pnpm exec tauri build --no-bundle
+```
+
+The Windows executable is `src-tauri/target/release/hush-zlib-reader.exe`. By default it stores browser data in `HushZlibReader.data` alongside the executable unless `WEBVIEW2_USER_DATA_FOLDER` is set.
+
+[MIT](./LICENSE) · Independent project, unaffiliated with Z-Library and Litera Reader.

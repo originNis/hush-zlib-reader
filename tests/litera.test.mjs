@@ -61,16 +61,17 @@ test("change background opacity and contrast independently and restore styles", 
   const { window, el, css } = fixture(t);
   const panel = el("#hush-tools").shadowRoot;
   const toggle = panel.getElementById("toggle");
-  const range = panel.querySelector("input");
+  const alt = code => window.dispatchEvent(new window.KeyboardEvent("keydown", { code, altKey: true }));
   toggle.click();
   const vars = el("html").style;
   const initialInk = vars.getPropertyValue("--hush-ink");
   assert.equal(vars.getPropertyValue("--hush-paper"), "rgba(250,249,242,0)");
-  range.value = 35;
-  range.dispatchEvent(new window.Event("input"));
-  assert.equal(vars.getPropertyValue("--hush-paper"), "rgba(250,249,242,0.35)");
+  alt("ArrowUp");
+  assert.equal(vars.getPropertyValue("--hush-paper"), "rgba(250,249,242,0.05)");
+  alt("ArrowDown");
+  assert.equal(vars.getPropertyValue("--hush-paper"), "rgba(250,249,242,0)");
   assert.equal(vars.getPropertyValue("--hush-ink"), initialInk);
-  panel.getElementById("ink").click();
+  alt("KeyI");
   assert.equal(vars.getPropertyValue("--hush-ink"), "#ffffff");
   assert.equal(css("body").opacity, "1");
   toggle.click();
@@ -83,8 +84,8 @@ test("only uses the local frame bridge on explicit toggle and drag", t => {
     invoke: async (name, { action }) => requests.push([name, action])
   };
   key("F2");
-  const drag = el("#hush-tools").shadowRoot.getElementById("drag");
-  drag.dispatchEvent(new window.MouseEvent("mousedown", { button: 0 }));
+  el("p").dispatchEvent(new window.MouseEvent("mousedown", { button: 0, bubbles: true }));
+  el("p").dispatchEvent(new window.MouseEvent("mousedown", { button: 0, altKey: true, bubbles: true }));
   key("Escape");
   assert.deepEqual(requests, ["plain", "drag", "restore"].map(action => ["reader_frame", action]));
 });

@@ -77,11 +77,17 @@ window.onload = async () => {
   adjust(50);
   if (Math.abs(alpha() - 128) > 1 || localStorage.getItem("hush:reader:text-transparency") !== "50")
     throw Error("native text transparency");
-  window.dispatchEvent(new KeyboardEvent("keydown", {key:"F2"}));
-  if (Math.abs(alpha() - 128) > 1) throw Error("F2 text transparency");
-  const paper = getComputedStyle(document.documentElement).backgroundColor;
   settings.click();
   if (requested.action !== "settings" || requested.fade !== 50) throw Error("shared settings");
+  const press = key => window.dispatchEvent(new KeyboardEvent("keydown", {key}));
+  press("F2");
+  if (Math.abs(alpha() - 128) > 1) throw Error("F2 text transparency");
+  settings.focus();
+  if (panel.host.getClientRects().length || panel.activeElement) throw Error("toolbar still reachable");
+  press("Escape");
+  if (!panel.host.getClientRects().length) throw Error("toolbar not restored");
+  press("F2");
+  const paper = getComputedStyle(document.documentElement).backgroundColor;
   adjust(100);
   if (alpha() !== 0 || getComputedStyle(document.documentElement).backgroundColor !== paper)
     throw Error("independent text transparency");

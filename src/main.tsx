@@ -38,7 +38,7 @@ function Launcher() {
   return <main>
     <header><img src="/mark.svg" width="34" alt="" />HushZlibReader</header>
     <h1>从书库开始阅读</h1>
-    <p>打开书籍，选择「在线阅读」进入 Litera Reader。</p>
+    <p>选择「在线阅读」在当前窗口阅读，按 F3 返回。</p>
     <form onSubmit={enter}>
       <div className="row">
         <label htmlFor="site">Z-Library 入口</label>

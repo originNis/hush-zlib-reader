@@ -61,13 +61,23 @@ pub async fn reader_frame(window: WebviewWindow, action: String) -> Result<(), S
     .map_err(|e| e.to_string())
 }
 
+// Only reader links should replace the current document. Login popups may
+// need a real opener to complete their handshake.
+fn in_place(url: &Url) -> bool {
+    can_navigate(url) && is_litera(url)
+}
+
 fn open_reader(
     app: &AppHandle,
     url: Url,
-    popup: Option<NewWindowFeatures>,
+    popup: Option<(NewWindowFeatures, String)>,
 ) -> tauri::Result<WebviewWindow> {
     let label = format!("reader-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let parent = app.clone();
+    let source_label = label.clone();
+    let bridge_label = label.clone();
+    let bridge_app = app.clone();
+    let blank_opener = std::sync::Mutex::new(popup.as_ref().map(|(_, opener)| opener.clone()));
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
         .title("HushZlibReader")
         .transparent(true)
@@ -75,7 +85,36 @@ fn open_reader(
         .inner_size(960.0, 720.0)
         .min_inner_size(280.0, 160.0)
         .center()
-        .on_navigation(can_navigate)
+        .initialization_script(include_str!("../reader/navigation.js"))
+        .on_navigation(move |target| {
+            if !can_navigate(target) {
+                return false;
+            }
+            if target.as_str() == "about:blank" {
+                return true;
+            }
+            // A blank popup may receive its destination asynchronously. Only
+            // its first real navigation belongs to the original opener.
+            let opener = blank_opener.lock().unwrap().take();
+            if let Some(opener) = opener.filter(|_| in_place(target)) {
+                if let Some(source) = bridge_app.get_webview_window(&opener) {
+                    let target = target.clone();
+                    let bridge = bridge_app.get_webview_window(&bridge_label);
+                    tauri::async_runtime::spawn(async move {
+                        if source.navigate(target.clone()).is_ok() {
+                            if let Some(view) = bridge {
+                                let _ = view.destroy();
+                            }
+                            let _ = source.set_focus();
+                        } else if let Some(view) = bridge {
+                            let _ = view.navigate(target);
+                        }
+                    });
+                    return false;
+                }
+            }
+            true
+        })
         .on_page_load(|view, page| {
             if page.event() == tauri::webview::PageLoadEvent::Started {
                 let _ = view.set_decorations(true);
@@ -94,9 +133,19 @@ fn open_reader(
             if !can_navigate(&target) {
                 return NewWindowResponse::Deny;
             }
+            if in_place(&target) {
+                if let Some(source) = parent.get_webview_window(&source_label) {
+                    tauri::async_runtime::spawn(async move {
+                        if source.navigate(target).is_err() {
+                            eprintln!("Could not navigate to the reader");
+                        }
+                    });
+                    return NewWindowResponse::Deny;
+                }
+            }
             // Share the opener's WebView2 environment or WKWebView configuration.
             let blank = Url::parse("about:blank").unwrap();
-            match open_reader(&parent, blank, Some(features)) {
+            match open_reader(&parent, blank, Some((features, source_label.clone()))) {
                 Ok(window) => NewWindowResponse::Create { window },
                 Err(error) => {
                     eprintln!("Cannot create reader window: {error}");
@@ -105,7 +154,7 @@ fn open_reader(
             }
         });
     let builder = match popup {
-        Some(features) => builder.window_features(features),
+        Some((features, _)) => builder.window_features(features),
         None => builder,
     };
     #[cfg(windows)]
@@ -132,6 +181,20 @@ fn open_reader(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reader_links_replace_the_current_page_but_login_popups_do_not() {
+        for (url, expected) in [
+            ("https://reader.z-library.sk/read/book?extension=epub", true),
+            ("https://reader.other.example/read/42", true),
+            ("https://litera-reader.com/read/42", true),
+            ("https://example.org/login", false),
+            ("about:blank", false),
+            ("https://user@reader.example/read/book", false),
+        ] {
+            assert_eq!(in_place(&Url::parse(url).unwrap()), expected, "{url}");
+        }
+    }
 
     #[test]
     fn restricts_reader_actions_to_reader_pages() {

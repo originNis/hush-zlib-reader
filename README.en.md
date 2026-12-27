@@ -9,7 +9,7 @@ A desktop reader for reflowable Litera books opened from Z-Library. Fade the pap
 ## Try it
 
 1. Verify the HTTPS library address on the start screen and select **保存并进入书库**. The address is stored locally. Close all library and reader windows to edit it again.
-2. Search for a book and select **Read Online** on its detail page. Alternatively, open the Litera demo from the start screen and choose the sample book.
+2. Search for a book and select **Read Online** on its detail page. Read in the same window and press **F3** to go back. Alternatively, open the Litera demo from the start screen and choose the sample book.
 3. Once text loads, click **纯文字** or press **F2**. The toolbar, progress bar and sidebar disappear. The paper starts fully transparent.
 4. Move the pointer to the top right to drag the window, change paper opacity or switch between dark and light text. **Esc** or **F2** restores the original controls.
 

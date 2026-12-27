@@ -90,7 +90,7 @@ fn open_preferences(reader: &WebviewWindow, fade: u8) -> tauri::Result<()> {
     .resizable(false)
     .skip_taskbar(true)
     .visible(false)
-    .inner_size(340., 464.)
+    .inner_size(340., 366.)
     .center();
     #[cfg(windows)]
     let builder = builder.data_directory(super::profile()?);

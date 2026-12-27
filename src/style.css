@@ -41,20 +41,21 @@ small { display: block; margin: 7px 0 18px; color: #5e7168; overflow-wrap: anywh
 }
 .settings:hover { background: #ffffff91 }
 dialog {
-  width: min(400px, calc(100vw - 20px)); border: none; border-radius: 14px; padding: 18px;
+  width: min(400px, calc(100vw - 20px)); border: none; border-radius: 14px; padding: 0; max-height: calc(100vh - 20px);
   color: inherit; background: #fcfefc; box-shadow: 0 18px 64px #153e3626;
 }
 dialog::backdrop { background: #123d3638 }
-h2 { font-size: 21px; margin: 0 0 18px }
-footer { display: flex; justify-content: flex-end; align-items: center; gap: 24px; margin-top: 24px }
-footer .enter { width: auto; padding: 8px 26px }
+.settings-content { padding: 12px 16px 14px; display: flow-root }
+.settings-content small { margin: 5px 0 11px }
+.settings-content .field { margin-top: 4px }
+.settings-content .field input { padding: 8px 0 }
+h2 { font-size: 19px; margin: 0 0 7px }
+footer { display: flex; justify-content: flex-end; align-items: center; gap: 22px; margin-top: 10px }
+footer .enter { width: auto; padding: 7px 24px }
 
 #boss { cursor: pointer; font-weight: 600 }
 .record { font-size: 12px; color: #527567; pointer-events: none }
 .field:focus-within .record { color: #146043; font-weight: 600 }
-dialog { max-height: calc(100vh - 20px); padding-block: 16px }
-dialog h2 { margin-bottom: 10px }
-dialog footer { margin-top: 12px }
 
 .restore-option { cursor: pointer; padding: 3px 0 }
 .restore-option input {
@@ -69,9 +70,9 @@ dialog footer { margin-top: 12px }
 .restore-option input:focus-visible { outline: 2px solid #287357; outline-offset: 3px }
 
 dialog.reader-prefs {
-  width: 100vw; height: 100vh; max-width: none; max-height: none;
+  width: 100vw; height: auto; max-width: none; max-height: 100vh;
   border-radius: 0; margin: 0; box-shadow: none;
 }
-.fade-control { margin: 13px 0; gap: 12px }
+.fade-control { margin: 9px 0; gap: 12px }
 .fade-control input { accent-color: #174e41; padding: 0; cursor: pointer }
 .fade-control output { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums }

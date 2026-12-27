@@ -1,5 +1,5 @@
 {
   "identifier": "preferences",
   "windows": ["prefs-*"],
-  "permissions": ["edit-preferences", "core:window:allow-destroy"]
+  "permissions": ["edit-preferences", "core:window:allow-destroy", "core:window:allow-set-size"]
 }

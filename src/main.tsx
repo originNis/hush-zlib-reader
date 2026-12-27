@@ -81,12 +81,13 @@ function Launcher() {
   }, []);
 
   useEffect(() => {
-    if (readerPrefs) return;
-    const panel = home.current!;
+    const panel = readerPrefs || settingsOpen ? dialog.current!.firstElementChild! : home.current!;
     const observer = new ResizeObserver(() => {
-      const height = settingsOpen ? 432 : Math.ceil(panel.getBoundingClientRect().height);
+      const content = Math.ceil(panel.getBoundingClientRect().height);
+      if (!content) return;
+      const height = Math.min(content + (settingsOpen ? 20 : 0), window.screen.availHeight - 48);
       if (Math.abs(innerHeight - height) > 1) {
-        void getCurrentWindow().setSize(new LogicalSize(innerWidth, height)).catch(() => {});
+        void currentWindow.setSize(new LogicalSize(innerWidth, height)).catch(() => {});
       }
     });
     observer.observe(panel);
@@ -184,58 +185,60 @@ function Launcher() {
     </>}
     <dialog className={readerPrefs ? "reader-prefs" : undefined} onClose={() => setSettingsOpen(false)}
       onCancel={e => { e.preventDefault(); if (!busy) closeSettings(); }} ref={dialog} aria-labelledby="settings-title">
-      <h2 id="settings-title">设置</h2>
-      <form onSubmit={saveSite}>
-        <div className="row">
-          <label htmlFor="site">Z-Library 地址</label>
-          <button type="button" disabled={draft === defaultSite}
-            onClick={() => { setDraft(defaultSite); setWarning(""); }}>
-            <RotateCcw size={13} />恢复默认
-          </button>
-        </div>
-        <div className="field">
-          <Globe2 size={17} />
-          <input id="site" autoComplete="off" spellCheck={false} required value={draft} aria-describedby="site-note"
-            onChange={e => { setDraft(e.target.value); setWarning(""); }} />
-        </div>
-        <small id="site-note" role="status" className={warning ? "error" : ""}>
-          {warning || "地址仅保存在本机。登录前请核对域名。"}
-        </small>
-        <div className="row">
-          <label htmlFor="boss">全局老板键</label>
-          <button type="button" disabled={shortcut === defaultBinding}
-            onClick={() => { setShortcut(defaultBinding); setKeyError(""); }}>
-            <RotateCcw size={13} />恢复默认
-          </button>
-        </div>
-        <div className="field">
-          <input id="boss" readOnly value={label(shortcut)} aria-describedby="boss-note"
-            onKeyDown={record} disabled={busy} />
-          <span className="record">按键录入</span>
-        </div>
-        <small id="boss-note" role="status" className={keyError ? "error" : ""}>
-          {keyError || "点击上框后按下新快捷键。保存后可全局隐藏或恢复窗口。"}
-        </small>
-        <label className="row restore-option">
-          老板键恢复时最小化
-          <input type="checkbox" role="switch" checked={draftMinimized} disabled={busy}
-            onChange={e => setDraftMinimized(e.target.checked)} />
-        </label>
-        {readerPrefs && <label className="row fade-control">
-          文字透明度
-          <input id="fade" type="range" min="0" max="100" value={fade}
-            onChange={e => {
-              const value = e.target.valueAsNumber;
-              setFade(value);
-              void invoke("set_reader_fade", { value });
-            }} />
-          <output>{fade}%</output>
-        </label>}
-        <footer>
-          <button disabled={busy} type="button" onClick={closeSettings}>取消</button>
-          <button className="enter" disabled={busy}>保存</button>
-        </footer>
-      </form>
+      <div className="settings-content">
+        <h2 id="settings-title">设置</h2>
+        <form onSubmit={saveSite}>
+          <div className="row">
+            <label htmlFor="site">Z-Library 地址</label>
+            <button type="button" disabled={draft === defaultSite}
+              onClick={() => { setDraft(defaultSite); setWarning(""); }}>
+              <RotateCcw size={13} />恢复默认
+            </button>
+          </div>
+          <div className="field">
+            <Globe2 size={17} />
+            <input id="site" autoComplete="off" spellCheck={false} required value={draft} aria-describedby="site-note"
+              onChange={e => { setDraft(e.target.value); setWarning(""); }} />
+          </div>
+          <small id="site-note" role="status" className={warning ? "error" : ""}>
+            {warning || "地址仅保存在本机。登录前请核对域名。"}
+          </small>
+          <div className="row">
+            <label htmlFor="boss">全局老板键</label>
+            <button type="button" disabled={shortcut === defaultBinding}
+              onClick={() => { setShortcut(defaultBinding); setKeyError(""); }}>
+              <RotateCcw size={13} />恢复默认
+            </button>
+          </div>
+          <div className="field">
+            <input id="boss" readOnly value={label(shortcut)} aria-describedby="boss-note"
+              onKeyDown={record} disabled={busy} />
+            <span className="record">按键录入</span>
+          </div>
+          <small id="boss-note" role="status" className={keyError ? "error" : ""}>
+            {keyError || "点击上框后按下新快捷键。保存后可全局隐藏或恢复窗口。"}
+          </small>
+          <label className="row restore-option">
+            老板键恢复时最小化
+            <input type="checkbox" role="switch" checked={draftMinimized} disabled={busy}
+              onChange={e => setDraftMinimized(e.target.checked)} />
+          </label>
+          {readerPrefs && <label className="row fade-control">
+            文字透明度
+            <input id="fade" type="range" min="0" max="100" value={fade}
+              onChange={e => {
+                const value = e.target.valueAsNumber;
+                setFade(value);
+                void invoke("set_reader_fade", { value });
+              }} />
+            <output>{fade}%</output>
+          </label>}
+          <footer>
+            <button disabled={busy} type="button" onClick={closeSettings}>取消</button>
+            <button className="enter" disabled={busy}>保存</button>
+          </footer>
+        </form>
+      </div>
     </dialog>
   </main>;
 }

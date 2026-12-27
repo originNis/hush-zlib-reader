@@ -67,15 +67,95 @@ fn can_resume(url: &Url) -> bool {
             || path == "/profile")
 }
 
-// The remote page can only change its own frame, never the launcher or other windows.
+// Keep the settings UI and its privileged commands out of the remote document.
+// The label carries only the numeric reader id and the initial transparency.
+fn open_preferences(reader: &WebviewWindow, fade: u8) -> tauri::Result<()> {
+    let id = reader.label().trim_start_matches("reader-");
+    if reader
+        .app_handle()
+        .webview_windows()
+        .keys()
+        .any(|k| k.starts_with("prefs-"))
+    {
+        return Ok(());
+    }
+    let builder = WebviewWindowBuilder::new(
+        reader.app_handle(),
+        format!("prefs-{id}-{}", fade.min(100)),
+        WebviewUrl::default(),
+    )
+    .parent(reader)?
+    .title("阅读设置")
+    .decorations(false)
+    .resizable(false)
+    .skip_taskbar(true)
+    .visible(false)
+    .inner_size(340., 464.)
+    .center();
+    #[cfg(windows)]
+    let builder = builder.data_directory(super::profile()?);
+    let popup = builder.build()?;
+    #[cfg(windows)]
+    super::boss::disable_transitions(&popup);
+    // Place the pointer inside the header so crossing into the panel never
+    // triggers a premature mouseleave, even near the edge of a monitor.
+    if let (Ok(pos), Ok(Some(monitor)), Ok(size)) = (
+        reader.cursor_position(),
+        reader.current_monitor(),
+        popup.outer_size(),
+    ) {
+        let area = monitor.work_area();
+        let left = area.position.x;
+        let top = area.position.y;
+        let inset = (24. * monitor.scale_factor()) as i32;
+        let x = (pos.x as i32 + inset - size.width as i32)
+            .min(left + area.size.width as i32 - size.width as i32)
+            .max(left);
+        let y = (pos.y as i32 - inset)
+            .min(top + area.size.height as i32 - size.height as i32)
+            .max(top);
+        let _ = popup.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+    if !reader.is_visible().unwrap_or(false) {
+        return popup.destroy();
+    }
+    popup.show()?;
+    popup.set_focus()
+}
+
 #[tauri::command]
-pub async fn reader_frame(window: WebviewWindow, action: String) -> Result<(), String> {
+pub fn set_reader_fade(window: WebviewWindow, value: u8) -> Result<(), String> {
+    let id = window
+        .label()
+        .strip_prefix("prefs-")
+        .and_then(|s| s.split_once('-'))
+        .and_then(|(id, _)| id.parse::<usize>().ok())
+        .ok_or("Invalid settings window")?;
+    let reader = window
+        .app_handle()
+        .get_webview_window(&format!("reader-{id}"))
+        .ok_or("Reader closed")?;
+    reader
+        .eval(format!(
+            "window.dispatchEvent(new CustomEvent('hush-fade', {{ detail: {} }}))",
+            value.min(100)
+        ))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn reader_frame(
+    window: WebviewWindow,
+    action: String,
+    fade: Option<u8>,
+) -> Result<(), String> {
     if !window.label().starts_with("reader-")
         || !is_litera(&window.url().map_err(|e| e.to_string())?)
     {
         return Err("Not a Litera viewer".into());
     }
     match action.as_str() {
+        "settings" => open_preferences(&window, fade.unwrap_or(0)),
         "plain" => window.set_decorations(false),
         "restore" => window.set_decorations(true),
         "drag" => window.start_dragging(),

@@ -20,6 +20,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             boss::bind_boss_key,
             site::open_site,
+            site::set_reader_fade,
             site::reader_frame
         ])
         .setup(|app| {

@@ -1,0 +1,5 @@
+{
+  "identifier": "preferences",
+  "windows": ["prefs-*"],
+  "permissions": ["edit-preferences", "core:window:allow-destroy"]
+}

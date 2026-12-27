@@ -60,7 +60,8 @@ window.onload = async () => {
   await ready;
   const panel = document.querySelector("#hush-tools").shadowRoot;
   const settings = panel.getElementById("settings");
-  const fade = panel.getElementById("fade");
+  let requested;
+  window.__TAURI_INTERNALS__ = { invoke: async (_, args) => { requested = args; } };
   const text = document.querySelector(".book-section p");
   const alpha = () => {
     const ctx = document.createElement("canvas").getContext("2d");
@@ -69,9 +70,7 @@ window.onload = async () => {
     return ctx.getImageData(0,0,1,1).data[3];
   };
   function adjust(value) {
-    fade.value = value;
-    fade.dispatchEvent(new Event("input"));
-    fade.dispatchEvent(new Event("change"));
+    window.dispatchEvent(new CustomEvent("hush-fade", { detail: value }));
   }
   if (settings.nextElementSibling.id !== "toggle") throw Error("button order");
   settings.click();
@@ -82,12 +81,12 @@ window.onload = async () => {
   if (Math.abs(alpha() - 128) > 1) throw Error("F2 text transparency");
   const paper = getComputedStyle(document.documentElement).backgroundColor;
   settings.click();
+  if (requested.action !== "settings" || requested.fade !== 50) throw Error("shared settings");
   adjust(100);
   if (alpha() !== 0 || getComputedStyle(document.documentElement).backgroundColor !== paper)
     throw Error("independent text transparency");
   adjust(0);
-  window.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape"}));
-  if (alpha() !== 255 || !panel.getElementById("prefs").hidden || !document.documentElement.hasAttribute("data-hush"))
+  if (alpha() !== 255 || !document.documentElement.hasAttribute("data-hush"))
     throw Error("close settings");
   const sizes = [];
   for (const [i, marker] of [...document.querySelectorAll(".hush-image")].entries()) {

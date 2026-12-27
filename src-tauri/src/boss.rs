@@ -42,7 +42,7 @@ pub fn bind_boss_key(
     binding: String,
     minimized: bool,
 ) -> Result<(), &'static str> {
-    if window.label() != "main" {
+    if window.label() != "main" && !window.label().starts_with("prefs-") {
         return Err("请在启动页设置快捷键。");
     }
     let next = binding
@@ -116,6 +116,10 @@ pub fn toggle(app: &AppHandle) {
     let mut hidden = state.hidden.lock().unwrap();
     if hidden.is_empty() {
         for window in app.webview_windows().into_values() {
+            if window.label().starts_with("prefs-") {
+                let _ = window.destroy();
+                continue;
+            }
             if window.is_visible().unwrap_or(false)
                 && change_visibility(&window, true, minimized).is_ok()
             {

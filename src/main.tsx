@@ -6,6 +6,8 @@ import { listen } from "@tauri-apps/api/event";
 import { ArrowUpRight, Bookmark, Globe2, RotateCcw, Settings } from "lucide-react";
 import "./style.css";
 
+const currentWindow = getCurrentWindow();
+const readerPrefs = /^prefs-\d+-(\d+)$/.exec(currentWindow.label);
 const defaultSite = "https://z-library.sk/";
 const key = "library-url";
 const lastKey = "last-page";
@@ -33,6 +35,7 @@ function savedPage() {
 }
 
 function Launcher() {
+  const [fade, setFade] = useState(Number(readerPrefs?.[1] || 0));
   const [site, setSite] = useState(() => localStorage.getItem(key) || defaultSite);
   const home = useRef<HTMLElement>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -50,15 +53,35 @@ function Launcher() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (readerPrefs) {
+      dialog.current?.showModal();
+      const dismiss = () => { void currentWindow.destroy(); };
+      document.documentElement.addEventListener("mouseleave", dismiss);
+      window.addEventListener("blur", dismiss);
+      return () => {
+        document.documentElement.removeEventListener("mouseleave", dismiss);
+        window.removeEventListener("blur", dismiss);
+      };
+    }
+    function syncSettings(event: StorageEvent) {
+      if (event.key === key) setSite(event.newValue || defaultSite);
+      if (event.key === hotkeyKey) {
+        setBinding(event.newValue || defaultBinding);
+        setInactive(false);
+      }
+      if (event.key === minimizeKey) setMinimized(event.newValue === "true");
+    }
+    window.addEventListener("storage", syncSettings);
     void invoke("bind_boss_key", { binding, minimized }).catch(() => setInactive(true));
     const subscription = listen<string>("last-page", ({ payload }) => {
       localStorage.setItem(lastKey, payload);
       setLast(savedPage());
     }, { target: { kind: "WebviewWindow", label: "main" } });
-    return () => { void subscription.then(stop => stop()); };
+    return () => { window.removeEventListener("storage", syncSettings); void subscription.then(stop => stop()); };
   }, []);
 
   useEffect(() => {
+    if (readerPrefs) return;
     const panel = home.current!;
     const observer = new ResizeObserver(() => {
       const height = settingsOpen ? 432 : Math.ceil(panel.getBoundingClientRect().height);
@@ -102,6 +125,11 @@ function Launcher() {
     setKeyError("");
   }
 
+  function closeSettings() {
+    if (readerPrefs) void currentWindow.destroy();
+    else dialog.current?.close();
+  }
+
   async function saveSite(event: FormEvent) {
     event.preventDefault();
     try {
@@ -110,7 +138,7 @@ function Launcher() {
         throw new TypeError();
       }
       setBusy(true);
-      if (shortcut !== binding || draftMinimized !== minimized || inactive) {
+      if (readerPrefs || shortcut !== binding || draftMinimized !== minimized || inactive) {
         try {
           await invoke("bind_boss_key", { binding: shortcut, minimized: draftMinimized });
         } catch (err) {
@@ -125,7 +153,7 @@ function Launcher() {
       }
       localStorage.setItem(key, url.href);
       setSite(url.href);
-      dialog.current?.close();
+      closeSettings();
     } catch (e) {
       setWarning(e instanceof TypeError ? "请输入 HTTPS 地址，不含账号、参数或锚点。" : "无法保存地址，请检查本机存储。");
     } finally {
@@ -134,6 +162,7 @@ function Launcher() {
   }
 
   return <main ref={home}>
+    {!readerPrefs && <>
     <button className="settings" disabled={busy} aria-haspopup="dialog" onClick={() => {
       setDraft(site);
       setShortcut(binding);
@@ -152,7 +181,9 @@ function Launcher() {
     </button>}
     {error && <small role="alert" className="error">{error}</small>}
     {inactive && <small className="error" role="alert">老板键 {label(binding)} 注册失败，请在设置中更换。</small>}
-    <dialog onClose={() => setSettingsOpen(false)} onCancel={e => { if (busy) e.preventDefault(); }} ref={dialog} aria-labelledby="settings-title">
+    </>}
+    <dialog className={readerPrefs ? "reader-prefs" : undefined} onClose={() => setSettingsOpen(false)}
+      onCancel={e => { e.preventDefault(); if (!busy) closeSettings(); }} ref={dialog} aria-labelledby="settings-title">
       <h2 id="settings-title">设置</h2>
       <form onSubmit={saveSite}>
         <div className="row">
@@ -190,8 +221,18 @@ function Launcher() {
           <input type="checkbox" role="switch" checked={draftMinimized} disabled={busy}
             onChange={e => setDraftMinimized(e.target.checked)} />
         </label>
+        {readerPrefs && <label className="row fade-control">
+          文字透明度
+          <input id="fade" type="range" min="0" max="100" value={fade}
+            onChange={e => {
+              const value = e.target.valueAsNumber;
+              setFade(value);
+              void invoke("set_reader_fade", { value });
+            }} />
+          <output>{fade}%</output>
+        </label>}
         <footer>
-          <button disabled={busy} type="button" onClick={() => dialog.current?.close()}>取消</button>
+          <button disabled={busy} type="button" onClick={closeSettings}>取消</button>
           <button className="enter" disabled={busy}>保存</button>
         </footer>
       </form>

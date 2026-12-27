@@ -7,3 +7,9 @@ commands.allow = ["open_site", "bind_boss_key"]
 identifier = "reader-frame"
 description = "Toggle or drag the invoking reader's native window frame."
 commands.allow = ["reader_frame"]
+
+
+[[permission]]
+identifier = "edit-preferences"
+description = "Update local settings and the calling reader's text."
+commands.allow = ["bind_boss_key", "set_reader_fade"]

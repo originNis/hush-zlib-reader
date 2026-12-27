@@ -33,15 +33,8 @@
         :host([active]) { top: 0; right: 0; padding: 8px; opacity: 0; transition: opacity .14s }
         :host([active]:hover), :host([active]:focus-within) { opacity: 1 }
         #drag { cursor: move; touch-action: none; padding: 5px }
-        #settings { display: flex; align-items: center; gap: 5px; white-space: nowrap }
-        #settings[aria-expanded=true] { background: #ffffff26 }
-        #prefs { position: absolute; right: 0; margin-top: 6px; padding: 13px 14px;
-          background: #153e36; color: #f6fff9; border-radius: 12px;
-          box-shadow: 0 4px 16px #09282233; font: 13px/1.4 system-ui,sans-serif }
-        :host([active]) #prefs { right: 8px }
-        :host([active][editing]) { opacity: 1 }
-        #prefs input { width: 98px }
-        #prefs output { text-align: right }
+        #settings { display: flex; align-items: center; gap: 5px; white-space: nowrap;
+          padding: 4px 6px; border-radius: 7px; font-size: 13px; font-weight: 500 }
         @media (max-width: 395px) {
           section { gap: 2px } section input { width: 44px }
           button { padding: 6px } :host([active]) #settings span { display: none }
@@ -51,45 +44,33 @@
         <button class="focus" id="drag" title="拖动窗口" aria-label="拖动窗口">⠿</button>
         <label class="focus">底色<input type="range" min="0" max="100" value="0" aria-label="背景不透明度"><output>0%</output></label>
         <button class="focus" id="ink" title="切换黑白字色">白字</button>
-        <button id="settings" title="阅读设置" aria-label="阅读设置" aria-expanded="false" aria-controls="prefs">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
+        <button id="settings" title="阅读设置" aria-label="设置" aria-haspopup="dialog">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>
           </svg><span>设置</span>
         </button>
         <button id="toggle" title="切换纯文字模式 (F2)">纯文字 · F2</button>
-      </section>
-      <div id="prefs" hidden>
-        <label>文字透明度<input id="fade" type="range" min="0" max="100" value="0" aria-label="文字透明度"><output id="fade-value">0%</output></label>
-      </div>`;
+      </section>`;
     document.body.append(host);
 
     const toggle = panel.getElementById("toggle");
     const slider = panel.querySelector("input");
     const ink = panel.getElementById("ink");
     const settings = panel.getElementById("settings");
-    const prefs = panel.getElementById("prefs");
-    const fade = panel.getElementById("fade");
+    let fade = 0;
     const fadeKey = "hush:reader:text-transparency";
     try {
       const saved = Number(localStorage.getItem(fadeKey));
-      if (saved >= 0 && saved <= 100) fade.value = String(saved);
+      if (saved >= 0 && saved <= 100) fade = saved;
     } catch { /* Storage can be disabled by the site. */ }
     let active = false;
     let lightText = false;
     let restoreImages;
 
-    function edit(open) {
-      prefs.hidden = !open;
-      settings.setAttribute("aria-expanded", String(open));
-      host.toggleAttribute("editing", open);
-      if (!open) panel.activeElement?.blur();
-    }
-
     function paintText() {
-      const alpha = 1 - Number(fade.value) / 100;
-      panel.getElementById("fade-value").textContent = fade.value + "%";
+      const alpha = 1 - fade / 100;
       if (alpha === 1) root.style.removeProperty("--hush-text-strength");
-      else root.style.setProperty("--hush-text-strength", (100 - Number(fade.value)) + "%");
+      else root.style.setProperty("--hush-text-strength", (100 - fade) + "%");
       root.toggleAttribute("data-hush-fade", alpha !== 1);
       if (!active) return;
       const ink = lightText ? "#ffffff" : "#17231f";
@@ -121,7 +102,6 @@
     };
 
     function switchMode(next) {
-      edit(false);
       active = next;
       frame(active ? "plain" : "restore");
       root.toggleAttribute("data-hush", active);
@@ -141,25 +121,22 @@
     }
 
     paintText();
-    settings.onclick = () => edit(prefs.hidden);
-    fade.oninput = paintText;
-    fade.onchange = () => {
-      try { localStorage.setItem(fadeKey, fade.value); } catch { /* Keep the session value. */ }
+    settings.onclick = () => {
+      settings.blur();
+      window.__TAURI_INTERNALS__?.invoke("reader_frame", { action: "settings", fade })
+        .catch(() => console.warn("HushZlibReader: settings unavailable"));
     };
-    window.addEventListener("pointerdown", event => {
-      if (!prefs.hidden && !event.composedPath().includes(host)) edit(false);
-    }, true);
+    window.addEventListener("hush-fade", ({ detail }) => {
+      if (!Number.isInteger(detail) || detail < 0 || detail > 100) return;
+      fade = detail;
+      paintText();
+      try { localStorage.setItem(fadeKey, String(fade)); } catch { /* Session only. */ }
+    });
     toggle.onclick = () => switchMode(!active);
     slider.oninput = paint;
     slider.onchange = () => slider.blur();
     ink.onclick = () => { lightText = !lightText; paint(); ink.blur(); };
     window.addEventListener("keydown", event => {
-      if (event.key === "Escape" && !prefs.hidden) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        edit(false);
-        return;
-      }
       if (event.repeat || event.isComposing || event.target?.isContentEditable ||
           event.target?.matches?.("input, textarea, select")) return;
       if (event.key !== "F2" && !(active && event.key === "Escape")) return;

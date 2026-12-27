@@ -120,6 +120,7 @@ fn open_reader(
                 let _ = view.set_decorations(true);
             } else if is_litera(page.url()) {
                 let script = include_str!("../reader/litera.js")
+                    .replace("/* HUSH_IMAGES */", include_str!("../reader/images.js"))
                     .replace("/* HUSH_CSS */", include_str!("../reader/litera.css"));
                 if view.eval(&script).is_err() {
                     eprintln!("Could not load the Litera controls");

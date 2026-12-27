@@ -8,7 +8,7 @@ html[data-hush] :is(body, body *:has(#idrviewer), #idrviewer, #idrviewer *:not(.
   box-shadow: none !important;
   scrollbar-width: none !important;
 }
-/* Keep covers and inline illustrations, including CSS background images. */
+/* Leave the source background images available to the preview. */
 html[data-hush] #idrviewer :is(.book-section, .book-section *):not(svg, svg *) {
   background-color: transparent !important;
 }
@@ -30,3 +30,64 @@ html[data-hush] #viewport-root :is(.book-section, .book-section *):not(svg, svg 
   text-shadow: 0 1px 2px var(--hush-halo) !important;
 }
 html[data-hush] #idrviewer ::-webkit-scrollbar { display: none }
+
+/* The marker follows the surrounding text. The preview is outside the
+   paginated container so opening it cannot shift the reader's position. */
+html[data-hush] #idrviewer #viewport-root .book-section [data-hush-art] {
+  display: none !important;
+}
+html[data-hush] #idrviewer #viewport-root .book-section .hush-image {
+  display: inline-block !important;
+  position: relative !important;
+  margin: 0 .18em !important;
+  padding: 0 .35em !important;
+  border-radius: .3em;
+  background: #dcf5eb !important;
+  color: #165745 !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+  font: 600 .88em/1.4 system-ui, sans-serif !important;
+  white-space: nowrap !important;
+  box-shadow: inset 0 -1px #50a38b !important;
+  cursor: zoom-in;
+  user-select: none;
+  transition: background-color .14s, color .14s;
+}
+html[data-hush] #idrviewer #viewport-root .book-section .hush-image:is(:hover,:focus-visible,[data-preview]) {
+  background: #135c4a !important;
+  color: white !important;
+}
+.hush-image[data-preview]::after {
+  content: "";
+  position: absolute;
+  inset: auto 3px 0;
+  height: 2px;
+  background: #92ebc8;
+  transform-origin: left;
+}
+.hush-image[data-preview="waiting"]::after {
+  animation: hush-wait 1s linear;
+}
+@keyframes hush-wait { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@media (prefers-reduced-motion: reduce) {
+  .hush-image[data-preview="waiting"]::after { animation: none }
+}
+#hush-preview {
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  pointer-events: none;
+  padding: 6px;
+  border-radius: 11px;
+  background: #faf9f4;
+  box-shadow: 0 6px 28px #08191042, 0 0 0 1px #132f2724;
+  font: 13px/1.5 system-ui, sans-serif;
+  color: #174e41;
+}
+#hush-preview img {
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: 6px;
+}

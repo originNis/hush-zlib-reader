@@ -7,6 +7,8 @@
   const litera = () => document.querySelector("#controls #btnSideToggle") &&
     document.getElementById("progressBar") && document.querySelector(selector);
 
+  /* HUSH_IMAGES */
+
   function install() {
     if (document.getElementById("hush-tools")) return;
     const style = document.createElement("style");
@@ -46,6 +48,7 @@
     const ink = panel.getElementById("ink");
     let active = false;
     let lightText = false;
+    let restoreImages;
 
     function paint() {
       const opacity = Number(slider.value) / 100;
@@ -76,8 +79,14 @@
       host.toggleAttribute("active", active);
       toggle.textContent = active ? "还原" : "纯文字 · F2";
       toggle.setAttribute("aria-pressed", String(active));
-      if (active) paint();
-      else for (const key of ["paper", "ink", "halo"]) root.style.removeProperty("--hush-" + key);
+      if (active) {
+        paint();
+        restoreImages = collapseImages(selector);
+      } else {
+        restoreImages?.();
+        restoreImages = undefined;
+        for (const key of ["paper", "ink", "halo"]) root.style.removeProperty("--hush-" + key);
+      }
       panel.activeElement?.blur();
       window.dispatchEvent(new Event("resize"));
     }

@@ -1,3 +1,7 @@
+/* Fade native text once per glyph, without dimming inline art or the toolbar. */
+html[data-hush-fade]:not([data-hush]) #viewport-root :is(.book-section, .book-section *):not(svg, svg *) {
+  -webkit-text-fill-color: color-mix(in srgb, currentColor var(--hush-text-strength), transparent) !important;
+}
 /* Leave the original pagination, selection and scroll listeners intact. */
 html[data-hush] {
   background: var(--hush-paper) !important;
@@ -57,10 +61,10 @@ html[data-hush] #idrviewer #viewport-root .book-section .hush-image {
   white-space: nowrap !important;
   position: relative !important;
   cursor: zoom-in;
-  transition: color .15s;
 }
 html[data-hush] #idrviewer #viewport-root .book-section .hush-image:is(:hover,:focus-visible,[data-preview]) {
-  color: color-mix(in srgb, var(--hush-ink) 72%, #3ca889) !important;
+  transition: color .15s;
+  color: color-mix(in srgb, var(--hush-ink) 72%, color-mix(in srgb, #3ca889 var(--hush-text-strength, 100%), transparent)) !important;
 }
 html[data-hush] #idrviewer .hush-image[data-preview="waiting"]::after {
   content: "";

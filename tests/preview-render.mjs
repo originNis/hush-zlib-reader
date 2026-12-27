@@ -55,9 +55,40 @@ const ready = new Promise(resolve => source.toBlob(blob => {
 <script>${script}</script>
 <script>
 const wait = n => new Promise(r => setTimeout(r,n));
+window.onunhandledrejection = e => {document.title = String(e.reason)};
 window.onload = async () => {
   await ready;
+  const panel = document.querySelector("#hush-tools").shadowRoot;
+  const settings = panel.getElementById("settings");
+  const fade = panel.getElementById("fade");
+  const text = document.querySelector(".book-section p");
+  const alpha = () => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.fillStyle = getComputedStyle(text).webkitTextFillColor;
+    ctx.fillRect(0,0,1,1);
+    return ctx.getImageData(0,0,1,1).data[3];
+  };
+  function adjust(value) {
+    fade.value = value;
+    fade.dispatchEvent(new Event("input"));
+    fade.dispatchEvent(new Event("change"));
+  }
+  if (settings.nextElementSibling.id !== "toggle") throw Error("button order");
+  settings.click();
+  adjust(50);
+  if (Math.abs(alpha() - 128) > 1 || localStorage.getItem("hush:reader:text-transparency") !== "50")
+    throw Error("native text transparency");
   window.dispatchEvent(new KeyboardEvent("keydown", {key:"F2"}));
+  if (Math.abs(alpha() - 128) > 1) throw Error("F2 text transparency");
+  const paper = getComputedStyle(document.documentElement).backgroundColor;
+  settings.click();
+  adjust(100);
+  if (alpha() !== 0 || getComputedStyle(document.documentElement).backgroundColor !== paper)
+    throw Error("independent text transparency");
+  adjust(0);
+  window.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape"}));
+  if (alpha() !== 255 || !panel.getElementById("prefs").hidden || !document.documentElement.hasAttribute("data-hush"))
+    throw Error("close settings");
   const sizes = [];
   for (const [i, marker] of [...document.querySelectorAll(".hush-image")].entries()) {
     const before = getComputedStyle(marker).color;
@@ -96,7 +127,9 @@ const html = execFileSync(process.env.CHROMIUM || (process.platform === "win32"
   "--user-data-dir=" + join(cache, "profile"), "--window-size=900,800", "--virtual-time-budget=22000",
   "--dump-dom", pathToFileURL(file).href
 ], { windowsHide:true, timeout:30000, encoding:"utf8", stdio:["ignore","pipe","ignore"] });
-const sizes = JSON.parse(html.match(/<title>(.*?)<\/title>/)?.[1] || "[]");
+const title = html.match(/<title>(.*?)<\/title>/)?.[1];
+assert.ok(title?.startsWith("["), title || "Render timed out");
+const sizes = JSON.parse(title);
 console.log("Rendered previews [width, height, fallback, RGBA]:",sizes);
 assert.equal(sizes.length,11);
 for (const i of [0,1,3,4,6,7,8,9,10]) {

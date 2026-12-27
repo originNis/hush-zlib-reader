@@ -13,6 +13,8 @@ A desktop reader for reflowable Litera books opened from Z-Library. Fade the pap
 3. Once text loads, click **纯文字** or press **F2**. The toolbar, progress bar and sidebar disappear. The paper starts fully transparent. Each illustration becomes an inline `[图片]` marker. The marker matches the text and changes color slightly on hover. Hover for one second to preview it and move away to dismiss it, or focus the marker with Tab and press Enter.
 4. Move the pointer to the top right to drag the window, change paper opacity or switch between dark and light text. **Esc** or **F2** restores the original controls.
 
+Select **设置** to the left of **纯文字** to adjust text transparency from 0% (opaque) to 100% (invisible). Both reading modes share the setting, stored locally per reader origin. Images and paper opacity remain unchanged.
+
 The library and reader share a window size. The default is 960 × 720. Resize and close the window to reopen it centered at its last normal size.
 
 **Global boss key**　Press `Ctrl + \` on Windows or `⌘ + \` on macOS to hide visible reader windows. Press again to restore them, even from another app. In **设置**, click **全局老板键**, press a new shortcut and select **保存**. Choose another combination if registration fails. F2 and F3 alone are reserved for reading.

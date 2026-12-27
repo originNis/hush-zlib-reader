@@ -27,11 +27,34 @@ writeFileSync(file, `<!doctype html>
 <p>placeholder only <img src="${dot}"></p>
 <p>late <img src="${dot}"></p>
 <p>wrapped <svg width="100%" height="100%"><image href="${art}"></image></svg></p>
+<p>unavailable <svg viewBox="0 0 600 800"><image width="600" height="800" href="missing.png"/></svg></p>
+<p>decoded <img id="original"></p>
+<p>decoded SVG <svg viewBox="0 0 600 800"><image id="wrapped" width="600" height="800"/></svg></p>
+<p>intrinsic SVG <svg width="100%" height="100%"><image id="intrinsic"/></svg></p>
 </section></div></div>
+<script>
+const source = document.createElement("canvas");
+source.width = 600;
+source.height = 800;
+const brush = source.getContext("2d");
+brush.fillStyle = "teal";
+brush.fillRect(0,0,600,800);
+const ready = new Promise(resolve => source.toBlob(blob => {
+  const url = URL.createObjectURL(blob);
+  const a = document.querySelector("#original"), b = document.querySelector("#wrapped");
+  const c = document.querySelector("#intrinsic");
+  const loaded = [a,b,c].map(node => new Promise(done => node.onload = done));
+  a.src = url;
+  c.setAttribute("href", url);
+  b.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", url);
+  Promise.all(loaded).then(() => { URL.revokeObjectURL(url); resolve(); });
+}));
+</script>
 <script>${script}</script>
 <script>
 const wait = n => new Promise(r => setTimeout(r,n));
 window.onload = async () => {
+  await ready;
   window.dispatchEvent(new KeyboardEvent("keydown", {key:"F2"}));
   const sizes = [];
   for (const [i, marker] of [...document.querySelectorAll(".hush-image")].entries()) {
@@ -47,7 +70,13 @@ window.onload = async () => {
     const content = card?.shadowRoot || card;
     const img = content?.querySelector("img,canvas");
     const rect = img?.getBoundingClientRect();
-    sizes.push([rect?.width || 0, rect?.height || 0, content?.textContent.includes("F2") && card.offsetWidth > 110]);
+    let pixel;
+    if (img) {
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(img, 0, 0, 1, 1);
+      pixel = Array.from(ctx.getImageData(0, 0, 1, 1).data);
+    }
+    sizes.push([rect?.width || 0, rect?.height || 0, content?.textContent.includes("F2") && card.offsetWidth > 110, pixel]);
     marker.dispatchEvent(new MouseEvent("mouseleave"));
   }
   document.title = JSON.stringify(sizes);
@@ -58,11 +87,14 @@ const html = execFileSync(process.env.CHROMIUM || (process.platform === "win32"
   : "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"), [
   "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
   "--disable-sync", "--disable-gpu", "--disable-extensions", "--disable-crash-reporter",
-  "--user-data-dir=" + join(cache, "profile"), "--window-size=840,620", "--virtual-time-budget=10500",
+  "--user-data-dir=" + join(cache, "profile"), "--window-size=840,620", "--virtual-time-budget=18500",
   "--dump-dom", pathToFileURL(file).href
 ], { windowsHide:true, timeout:30000, encoding:"utf8", stdio:["ignore","pipe","ignore"] });
 const sizes = JSON.parse(html.match(/<title>(.*?)<\/title>/)?.[1] || "[]");
-console.log("Rendered previews [width, height, fallback]:",sizes);
-assert.equal(sizes.length,5);
-for (const i of [0,1,3,4]) assert.ok(sizes[i][0] > 100 && sizes[i][1] > 100);
-assert.equal(sizes[2][2],true);
+console.log("Rendered previews [width, height, fallback, RGBA]:",sizes);
+assert.equal(sizes.length,9);
+for (const i of [0,1,3,4,6,7,8]) {
+  assert.ok(sizes[i][0] > 100 && sizes[i][1] > 100, "image size " + i);
+  assert.deepEqual(sizes[i][3], [0,128,128,255], "image content " + i);
+}
+for (const i of [2,5]) assert.equal(sizes[i][2],true, "unavailable " + i);

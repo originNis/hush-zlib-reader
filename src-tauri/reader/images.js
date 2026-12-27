@@ -27,6 +27,45 @@ function collapseImages(selector) {
       Math.max(image.naturalWidth, image.naturalHeight) >= 12;
   }
 
+  // Litera can revoke a blob URL once the page has decoded it. Draw from
+  // the live node while it still owns the pixels. Never read them back.
+  function drawOriginal(art, width, height) {
+    const image = art.matches("img") ? art : art.querySelector("img, image");
+    if (!image) return;
+    let w, h;
+    if (image.matches("img")) {
+      if (!image.complete || !usable(image)) return;
+      w = image.naturalWidth;
+      h = image.naturalHeight;
+    } else {
+      // The outer SVG is collapsed to 1px. Its viewBox or the image's
+      // intrinsic bounding box still gives us the illustration's aspect ratio.
+      const box = art.viewBox?.baseVal;
+      const bounds = box?.width && box.height ? box : image.getBBox?.();
+      if (!bounds || bounds.width < 3 || bounds.height < 3) return;
+      w = bounds.width;
+      h = bounds.height;
+    }
+    const scale = Math.min(width / w, height / h, 1);
+    const canvas = document.createElement("canvas");
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.max(1, Math.round(w * scale * ratio));
+    canvas.height = Math.max(1, Math.round(h * scale * ratio));
+    try {
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    } catch {
+      // An incomplete source may still be replaced by the site's lazy loader.
+      return;
+    }
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", image.getAttribute("alt") || "插图");
+    Object.assign(canvas.style, {
+      display: "block", borderRadius: "6px",
+      width: Math.round(w * scale) + "px", height: Math.round(h * scale) + "px"
+    });
+    return canvas;
+  }
+
   function sources(art) {
     const img = art.matches("img") ? art : art.querySelector("img");
     if (img) {
@@ -39,14 +78,14 @@ function collapseImages(selector) {
         : [...lazy, ...urls, backgroundSource(img)];
     }
     if (art.matches("svg")) {
-      // EPUB covers often wrap a single external image in an SVG. A data
-      // URL SVG cannot fetch that external resource, so prefer it directly.
+      // A serialized SVG with an external image can "load" successfully
+      // but only show the browser's broken-image icon. Serialize vectors only.
       const embedded = art.querySelector("image");
-      const href = embedded?.getAttribute("href") || embedded?.getAttribute("xlink:href");
+      if (embedded) return [embedded.getAttribute("href") || embedded.getAttribute("xlink:href")];
       const copy = art.cloneNode(true);
       copy.removeAttribute("data-hush-art");
       const svg = new XMLSerializer().serializeToString(copy);
-      return [href, "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)];
+      return ["data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)];
     }
     return [backgroundSource(art)];
   }
@@ -63,6 +102,12 @@ function collapseImages(selector) {
       if (pending) pending.onload = pending.onerror = null;
     }
     function load() {
+      const original = drawOriginal(art, width, height);
+      if (original) {
+        stop();
+        content.replaceChildren(original);
+        return;
+      }
       if (pending) return;
       const url = sources(art).find(src => src && !attempted.has(src));
       if (!url) {

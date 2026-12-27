@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -8,6 +8,16 @@ import "./style.css";
 const defaultSite = "https://z-library.sk/";
 const key = "library-url";
 const lastKey = "last-page";
+
+const hotkeyKey = "boss-key";
+const mac = navigator.platform.startsWith("Mac");
+const defaultBinding = mac ? "Super+Backslash" : "Control+Backslash";
+
+function label(binding: string) {
+  return binding.replace("Control", "Ctrl").replace("Super", mac ? "⌘" : "Win")
+    .replace("Alt", mac ? "⌥" : "Alt").replace("Backslash", "\\")
+    .replace(/(Key|Digit)([A-Z0-9])$/, "$2").replaceAll("+", " + ");
+}
 
 function savedPage() {
   const saved = localStorage.getItem(lastKey);
@@ -34,12 +44,17 @@ function Launcher() {
   const [site, setSite] = useState(() => localStorage.getItem(key) || defaultSite);
   const dialog = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(site);
+  const [binding, setBinding] = useState(() => localStorage.getItem(hotkeyKey) || defaultBinding);
+  const [shortcut, setShortcut] = useState(binding);
+  const [keyError, setKeyError] = useState("");
+  const [inactive, setInactive] = useState(false);
   const [warning, setWarning] = useState("");
   const [last, setLast] = useState(savedPage);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    void invoke("bind_boss_key", { binding }).catch(() => setInactive(true));
     const subscription = listen<string>("last-page", ({ payload }) => {
       localStorage.setItem(lastKey, payload);
       setLast(savedPage());
@@ -63,18 +78,48 @@ function Launcher() {
     }
   }
 
-  function saveSite(event: FormEvent) {
+  function record(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Tab" || e.key === "Escape") return;
+    e.preventDefault();
+    if (e.repeat || /^(Control|Shift|Alt|Meta)$/.test(e.key)) return;
+    const fn = /^F([1-9]|1[0-9]|2[0-4])$/.test(e.code);
+    const modified = e.ctrlKey || e.metaKey || e.altKey;
+    if ((!fn && !(modified && /^(Key[A-Z]|Digit[0-9]|Backslash|Space)$/.test(e.code)))
+        || (!modified && !e.shiftKey && ["F2", "F3"].includes(e.code))) {
+      setKeyError("请选择功能键或组合键，F2 和 F3 已用于阅读。");
+      return;
+    }
+    setShortcut([e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift",
+      e.metaKey && "Super", e.code].filter(Boolean).join("+"));
+    setKeyError("");
+  }
+
+  async function saveSite(event: FormEvent) {
     event.preventDefault();
     try {
       const url = new URL(draft.trim());
       if (url.protocol !== "https:" || url.username || url.password || /[?#]/.test(url.href)) {
         throw new TypeError();
       }
+      setBusy(true);
+      if (shortcut !== binding || inactive) {
+        try {
+          await invoke("bind_boss_key", { binding: shortcut });
+        } catch (err) {
+          setKeyError(String(err));
+          return;
+        }
+        setInactive(false);
+        setBinding(shortcut);
+        localStorage.setItem(hotkeyKey, shortcut);
+      }
       localStorage.setItem(key, url.href);
       setSite(url.href);
       dialog.current?.close();
     } catch (e) {
       setWarning(e instanceof TypeError ? "请输入 HTTPS 地址，不含账号、参数或锚点。" : "无法保存地址，请检查本机存储。");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -82,6 +127,8 @@ function Launcher() {
     <header><img src="/mark.svg" width="34" alt="" />HushZlibReader
       <button className="settings" disabled={busy} aria-haspopup="dialog" onClick={() => {
         setDraft(site);
+        setShortcut(binding);
+        setKeyError("");
         setWarning("");
         setError("");
         dialog.current?.showModal();
@@ -103,7 +150,8 @@ function Launcher() {
       进入 Z-Library 首页 <ArrowUpRight size={18} />
     </button>
     {error && <small role="alert" className="error">{error}</small>}
-    <dialog ref={dialog} aria-labelledby="settings-title">
+    {inactive && <small className="error" role="alert">老板键 {label(binding)} 注册失败，请在设置中更换。</small>}
+    <dialog onCancel={e => { if (busy) e.preventDefault(); }} ref={dialog} aria-labelledby="settings-title">
       <h2 id="settings-title">设置</h2>
       <form onSubmit={saveSite}>
         <div className="row">
@@ -121,9 +169,24 @@ function Launcher() {
         <small id="site-note" role="status" className={warning ? "error" : ""}>
           {warning || "地址仅保存在本机。登录前请核对域名。"}
         </small>
+        <div className="row">
+          <label htmlFor="boss">全局老板键</label>
+          <button type="button" disabled={shortcut === defaultBinding}
+            onClick={() => { setShortcut(defaultBinding); setKeyError(""); }}>
+            <RotateCcw size={13} />恢复默认
+          </button>
+        </div>
+        <div className="field">
+          <input id="boss" readOnly value={label(shortcut)} aria-describedby="boss-note"
+            onKeyDown={record} disabled={busy} />
+          <span className="record">按键录入</span>
+        </div>
+        <small id="boss-note" role="status" className={keyError ? "error" : ""}>
+          {keyError || "点击上框后按下新快捷键。保存后可全局隐藏或恢复窗口。"}
+        </small>
         <footer>
-          <button type="button" onClick={() => dialog.current?.close()}>取消</button>
-          <button className="enter">保存</button>
+          <button disabled={busy} type="button" onClick={() => dialog.current?.close()}>取消</button>
+          <button className="enter" disabled={busy}>保存</button>
         </footer>
       </form>
     </dialog>

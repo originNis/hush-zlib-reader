@@ -13,6 +13,8 @@ A desktop reader for reflowable Litera books opened from Z-Library. Fade the pap
 3. Once text loads, click **纯文字** or press **F2**. The toolbar, progress bar and sidebar disappear. The paper starts fully transparent. Each illustration becomes an inline `[图片]` marker. The marker matches the text and changes color slightly on hover. Hover for one second to preview it and move away to dismiss it, or focus the marker with Tab and press Enter.
 4. Move the pointer to the top right to drag the window, change paper opacity or switch between dark and light text. **Esc** or **F2** restores the original controls.
 
+**Global boss key**　Press `Ctrl + \` on Windows or `⌘ + \` on macOS to hide visible reader windows. Press again to restore them, even from another app. In **设置**, click **全局老板键**, press a new shortcut and select **保存**. Choose another combination if registration fails. F2 and F3 alone are reserved for reading.
+
 On your next launch, choose **继续上次阅读** or **打开上次页面** to reopen the last reader, book details, search or profile page. The full URL stays on your device and may contain temporary credentials. Litera manages reading progress. If a link expires, open the book again from the library home page.
 
 Text mode requires a recognizable Litera text layout. Scans, image-only books, PDFs and some custom layouts are unsupported. Use content you have permission to access. Verify the domain before signing in and keep temporary reading links private.

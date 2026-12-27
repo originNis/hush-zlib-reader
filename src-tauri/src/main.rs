@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod site;
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![site::open_site])
         .setup(|app| {
             let launcher = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("HushZlibReader")

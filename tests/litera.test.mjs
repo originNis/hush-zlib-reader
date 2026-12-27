@@ -42,7 +42,7 @@ test("waits for text, attaches once and preserves native chapter nodes", async t
   assert.equal(window.document.querySelectorAll("#hush-tools").length, 1);
   const text = el("p");
   key("F2");
-  for (const selector of ["#controls", "#progressBar", "#sidebar", "img"]) {
+  for (const selector of ["#controls", "#progressBar", "#sidebar"]) {
     assert.equal(css(selector).display, "none", selector);
   }
   assert.notEqual(css("#modals-root").display, "none");
@@ -85,4 +85,25 @@ test("only uses the local frame bridge on explicit toggle and drag", t => {
   drag.dispatchEvent(new window.MouseEvent("mousedown", { button: 0 }));
   key("Escape");
   assert.deepEqual(requests, ["plain", "drag", "restore"].map(action => ["reader_frame", action]));
+});
+
+test("keeps illustrations and their sources while hiding reader controls", t => {
+  const { el, css, key } = fixture(t, `
+    <section class="book-section">
+      <picture><source srcset="pic.webp"><img src="pic.png" alt="插图"></picture>
+      <svg viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="green"/></svg>
+      <figure style="background-image: url(cover.png)"></figure>
+    </section>`);
+  const image = el("img");
+  key("F2");
+  for (const selector of ["picture", "img", "svg", "figure"]) {
+    assert.notEqual(css(selector).display, "none", selector);
+  }
+  assert.equal(css("img").opacity, "1");
+  assert.equal(el("source").getAttribute("srcset"), "pic.webp");
+  assert.match(css("figure").backgroundImage, /cover\.png/);
+  assert.equal(css("#progressBar").display, "none");
+  key("F2");
+  assert.equal(el("img"), image);
+  assert.equal(image.getAttribute("src"), "pic.png");
 });

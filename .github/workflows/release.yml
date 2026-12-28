@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 30
+    concurrency:
+      group: release-build-${{ matrix.platform }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+            extension: exe
+          - platform: macos-universal
+            os: macos-latest
+            target: universal-apple-darwin
+            bundle: dmg
+            extension: dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          version: 11
+          cache: true
+      - name: Prepare Rust
+        run: |
+          rustup default stable
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Package installer
+        env:
+          TARGET: ${{ matrix.target }}
+          BUNDLE: ${{ matrix.bundle }}
+          PLATFORM: ${{ matrix.platform }}
+          EXT: ${{ matrix.extension }}
+        run: |
+          version=$(node scripts/release-version.cjs)
+          node -e 'const config = require("./src-tauri/tauri.conf.json");
+            config.version = process.argv[1];
+            config.bundle.active = true;
+            config.bundle.macOS = { signingIdentity: "-" };
+            require("fs").writeFileSync("src-tauri/tauri.conf.json", JSON.stringify(config))' "$version"
+          pnpm exec tauri build --ci --target "$TARGET" --bundles "$BUNDLE"
+          shopt -s nullglob
+          files=(src-tauri/target/"$TARGET"/release/bundle/"$BUNDLE"/*."$EXT")
+          [[ ${#files[@]} == 1 ]]
+          mkdir installers
+          cp "${files[0]}" "installers/HushZlibReader-$version-$PLATFORM.$EXT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.platform }}
+          path: installers/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          merge-multiple: true
+          path: installers
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node scripts/release-version.cjs)
+          tag="v$version"
+          bash scripts/release-notes.sh "$tag" > notes.md
+          gh release create "$tag" installers/* --target "$GITHUB_SHA" \
+            --title "HushZlibReader $tag" --notes-file notes.md
+          gh release view "$tag" --json assets,isDraft > release.json
+          for file in installers/*; do
+            jq -e --arg name "${file##*/}" --argjson size "$(stat -c %s "$file")" \
+              '.isDraft == false and any(.assets[]; .name == $name and .size == $size and .state == "uploaded")' release.json
+          done
+      - name: Delete temporary installers from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          ids=$(gh api "$api/runs/$GITHUB_RUN_ID/artifacts" --paginate \
+            --jq '.artifacts[] | select(.name == "windows-x64" or .name == "macos-universal") | .id')
+          for id in $ids; do
+            gh api --method DELETE "$api/artifacts/$id"
+          done

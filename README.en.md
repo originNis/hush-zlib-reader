@@ -4,7 +4,7 @@
 
 A desktop reader for reflowable Litera books opened from Z-Library. Fade the paper behind the text without dimming the letters.
 
-**Development preview** for Windows and macOS. No installer has been released.
+Download from [GitHub Releases](https://github.com/originNis/hush-zlib-reader/releases). Choose the x64 EXE installer for Windows or the universal DMG for Apple silicon and Intel Macs.
 
 ## Try it
 

@@ -10,7 +10,9 @@
 
 ## 运行程序
 
-如果你已经有 Windows 可执行文件，双击 `hush-zlib-reader.exe`，然后跳到[开始阅读](#开始阅读)。
+从 [GitHub Releases](https://github.com/originNis/hush-zlib-reader/releases) 下载。Windows x64 选择 `.exe` 安装程序，Apple 芯片和 Intel Mac 共用同一个 `.dmg`。安装后打开 HushZlibReader，跳到[开始阅读](#开始阅读)。
+
+### 从源码构建
 
 从源码构建需要 Git、Node.js 24、pnpm 11、稳定版 Rust 和 [Tauri 2 平台依赖](https://v2.tauri.app/start/prerequisites/)。在 Windows 上使用 PowerShell，在 macOS 上使用终端。
 
@@ -27,6 +29,14 @@ pnpm exec tauri build --no-bundle
 | --- | --- |
 | Windows | `.\src-tauri\target\release\hush-zlib-reader.exe` |
 | macOS | `./src-tauri/target/release/hush-zlib-reader` |
+
+### 发布新版本
+
+合并或直接推送到 `main` 会自动发布。仅修改 Markdown 或 `docs/` 时跳过自动发布。新的自动构建会取消同平台尚未完成的旧自动构建。手动发布时，打开 [Actions → Release](https://github.com/originNis/hush-zlib-reader/actions/workflows/release.yml)，点击 **Run workflow**，选择 `main`。其他分支会跳过发布。
+
+每个平台最多构建 30 分钟，跨次复用 pnpm 和 Rust 依赖缓存。发布后核对正式附件的名称、大小和上传状态，再删除本次运行的临时安装包。构建中断或清理失败时，临时附件保留 1 天。
+
+两个平台都通过测试并打包成功后，工作流会使用仓库自带的 `GITHUB_TOKEN` 发布安装包、SHA-256 校验文件和更新记录。版本号取自 `src-tauri/tauri.conf.json`，补丁号加上工作流运行编号。例如基础版本为 `0.1.0` 时，首次运行为 `v0.1.1`。重试沿用原编号，重新手动触发会生成新版本。
 
 ## 开始阅读
 
